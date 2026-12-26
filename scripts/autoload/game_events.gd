@@ -24,6 +24,9 @@ signal votemap_ended(winner_id: String)
 signal connection_state_changed(state: String)
 signal loot_hint(text_key: String)
 signal spectate_state_changed(active: bool)
+signal camera_mode_changed(mode: String)
+signal local_respawned
+signal round_banner(text: String)
 
 ## Estado de espectador para el HUD (leido cada frame): {free: bool} o
 ## {name: String, hp: int, weapon: String}.

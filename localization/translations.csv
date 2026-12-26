@@ -151,3 +151,22 @@ SPECTATE_HINT,Q / E or mouse buttons: switch teammate,Q / E o clicks del mouse: 
 SPECTATE_NO_MATES,No living teammates,No quedan companeros vivos,Nao restam companheiros vivos
 SPECTATING,SPECTATING,ESPECTANDO,ESPECTANDO
 MENU_NAV_PLAY,Play,Jugar,Jogar
+SET_CAMERA_MODE,Camera mode,Modo de camara,Modo de camera
+CAMERA_1P,First person,Primera persona,Primeira pessoa
+CAMERA_3P,Third person,Tercera persona,Terceira pessoa
+HUD_CAMERA,Camera,Camara,Camera
+SET_SPRAY,Spray,Spray,Spray
+HUD_HEADSHOT_SHORT,HS,HS,HS
+HUD_RELOADING,Reloading...,Recargando...,Recarregando...
+HUD_ROUND,Round %d,Ronda %d,Rodada %d
+HUD_CROUCHED,Crouched,Agachado,Agachado
+SLOT_RIFLE,Rifle,Rifle,Rifle
+SLOT_PISTOL,Pistol,Pistola,Pistola
+SLOT_KNIFE,Knife,Cuchillo,Faca
+SLOT_HE,HE,HE,HE
+SLOT_FLASH,Flash,Flash,Flash
+SLOT_SMOKE,Smoke,Smoke,Smoke
+SLOT_C4,C4,C4,C4
+SPRAY_COOLDOWN,Spray on cooldown,Spray en espera,Spray em espera
+RESPAWN_FIXED,Spawn corrected: safe position,Spawn corregido: posicion segura,Spawn corrigido: posicao segura
+CHAR_UNIVERSAL,Universal,Universal,Universal

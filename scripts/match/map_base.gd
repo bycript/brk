@@ -10,12 +10,23 @@ extends Node3D
 
 const MATCH_MANAGER := preload("res://scripts/match/match_manager.gd")
 const MAX_LINK_DIST := 10.0
+## Respawn: leve elevacion sobre el marcador para no nacer clavado en el
+## piso, y distancia minima entre spawns ocupados (evita nacer dentro de
+## otro jugador, que dejaba al peer bugueado sin vision).
+const SPAWN_LIFT := 0.15
+const SPAWN_MIN_DIST := 2.0
+const SPAWN_USED_RADIUS := 1.5
 
 var spawn_points_ct: Array = []
 var spawn_points_t: Array = []
 var site_centers := {}   # "A"/"B" -> Vector3
 var waypoints: Array = []
 var nav_links := {}
+
+## Estado de seleccion de spawns (solo host): cursor rotativo por equipo y
+## puntos ya usados en la ronda actual.
+var _spawn_cursor := {}
+var _used_spawns: Array = []
 
 
 func _ready() -> void:
@@ -157,5 +168,55 @@ func random_site() -> Vector3:
 func pick_spawn(team: int) -> Vector3:
         var list := spawn_points_ct if team == Utils.TEAM_CT else spawn_points_t
         if list.is_empty():
-                return Vector3(0, 1.2, 0)
-        return list[randi() % list.size()]
+                return Vector3(0, SPAWN_LIFT + 1.0, 0)
+        ## Seleccion robusta: recorre los puntos desde el cursor rotativo del
+        ## equipo, puntua por distancia minima a actores vivos y prioriza los
+        ## puntos que nadie uso en esta ronda. Nunca dos spawns consecutivos
+        ## iguales ni spawns superpuestos con otros jugadores.
+        var cursor := int(_spawn_cursor.get(team, 0))
+        var actor_pos := _alive_actor_positions()
+        var best_i := cursor % list.size()
+        var best_score := -1e9
+        for k in list.size():
+                var i := (cursor + k) % list.size()
+                var p: Vector3 = list[i]
+                var d_min := 99.0
+                for ap in actor_pos:
+                        d_min = minf(d_min, p.distance_to(ap))
+                var score: float = minf(d_min, 10.0) * 10.0
+                if d_min < SPAWN_MIN_DIST:
+                        score -= 50.0  # punto ocupado por otro actor: descartar salvo emergencia
+                if _spawn_point_used(p):
+                        score -= 1000.0  # ya usado en esta ronda: SIEMPRE peor que uno libre
+                score += (list.size() - k) * 0.05
+                if score > best_score:
+                        best_score = score
+                        best_i = i
+        _spawn_cursor[team] = (best_i + 1) % list.size()
+        var pos: Vector3 = list[best_i]
+        _used_spawns.append(pos)
+        return pos + Vector3(0, SPAWN_LIFT, 0)
+
+
+func _spawn_point_used(p: Vector3) -> bool:
+        for u in _used_spawns:
+                if u.distance_to(p) < SPAWN_USED_RADIUS:
+                        return true
+        return false
+
+
+func _alive_actor_positions() -> Array:
+        var out: Array = []
+        var mm: Node = GameEvents.match_manager
+        if mm != null:
+                for pid in mm.actors:
+                        var a: Node = mm.actors[pid]
+                        if a != null and is_instance_valid(a) and a.alive:
+                                out.append(a.global_position)
+        return out
+
+
+## Limpia el tracking de spawns: se llama al reiniciar la ronda (host).
+func reset_spawn_tracking() -> void:
+        _spawn_cursor.clear()
+        _used_spawns.clear()

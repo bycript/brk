@@ -574,12 +574,13 @@ func _page_join() -> Control:
         pw.placeholder_text = "-"
         vbox.add_child(_field_row("COMMON_PASSWORD", pw))
 
+        var char_ids: Array = Skins.character_ids()
         var char_ob := OptionButton.new()
-        char_ob.add_item(TranslationServer.translate("CHAR_MALE"))
-        char_ob.add_item(TranslationServer.translate("CHAR_FEMALE"))
-        char_ob.select(0 if SettingsManager.character_id == "male" else 1)
+        for cid in char_ids:
+                char_ob.add_item(TranslationServer.translate("CHAR_" + str(cid).to_upper()))
+        char_ob.select(char_ids.find(SettingsManager.character_id) if char_ids.has(SettingsManager.character_id) else 0)
         char_ob.item_selected.connect(func(idx: int) -> void:
-                SettingsManager.character_id = "male" if idx == 0 else "female"
+                SettingsManager.character_id = str(char_ids[idx])
                 SettingsManager.save_settings()
         )
         vbox.add_child(_field_row("LOCKER_TAB_CHARACTERS", char_ob))
@@ -597,7 +598,7 @@ func _page_join() -> Control:
         connect_btn.pressed.connect(func() -> void:
                 connect_btn.disabled = true
                 _status_label.text = TranslationServer.translate("JOIN_STATUS_CONNECTING")
-                SettingsManager.character_id = "male" if char_ob.selected == 0 else "female"
+                SettingsManager.character_id = str(char_ids[char_ob.selected]) if char_ob.selected < char_ids.size() else "male"
                 SettingsManager.save_settings()
                 var res := await NetworkManager.join_code(code.text, pw.text)
                 connect_btn.disabled = false
@@ -817,6 +818,28 @@ func _page_settings() -> Control:
                 SettingsManager.set_display_mode("fullscreen" if idx == 0 else "windowed")
         )
         vbox.add_child(_field_row("SET_DISPLAY_MODE", dm_ob))
+
+        # Camara por defecto: 1P / 3P (en partida se alterna con V).
+        var cam_ob := OptionButton.new()
+        cam_ob.add_item(TranslationServer.translate("CAMERA_1P"))
+        cam_ob.add_item(TranslationServer.translate("CAMERA_3P"))
+        cam_ob.select(0 if SettingsManager.camera_mode == "1p" else 1)
+        cam_ob.item_selected.connect(func(idx: int) -> void:
+                SettingsManager.set_camera_mode("1p" if idx == 0 else "3p")
+        )
+        vbox.add_child(_field_row("SET_CAMERA_MODE", cam_ob))
+
+        # Spray equipado (tecla T en partida).
+        var spray_ob := OptionButton.new()
+        var spray_ids := ["spray_logo", "spray_skull", "spray_target", "spray_tag"]
+        for sid in spray_ids:
+                var nm := str(sid).replace("spray_", "").capitalize()
+                spray_ob.add_item(nm)
+        spray_ob.select(spray_ids.find(SettingsManager.spray_id) if spray_ids.has(SettingsManager.spray_id) else 0)
+        spray_ob.item_selected.connect(func(idx: int) -> void:
+                SettingsManager.set_spray_id(str(spray_ids[idx]))
+        )
+        vbox.add_child(_field_row("SET_SPRAY", spray_ob))
 
         var sens := HSlider.new()
         sens.min_value = 0.1

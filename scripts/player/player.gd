@@ -8,6 +8,12 @@
 ##    reload/die) sincronizado para otros jugadores y bots.
 ##  - Al morir: cadaver visible + suelta loot (armas/granadas/C4) y el jugador
 ##    local pasa a camara espectador restringida a companeros de equipo.
+##  - Camaras: primera persona (viewmodel) y tercera persona (SpringArm3D con
+##    colision, cuerpo completo visible y animado), alternables con la tecla V
+##    y con modo por defecto configurable en Settings. El disparo sale siempre
+##    desde el ojo hacia el centro de la mira (crosshair), con bullet drop.
+##  - Spray (tecla T): decal en la superficie apuntada (1 activo por jugador,
+##    replicado en red, limpiado entre rondas).
 ##  - Sincronizacion de red: el peer con autoridad envia su estado a 20 Hz;
 ##    los peers remotos interpolan.
 extends CharacterBody3D
@@ -30,6 +36,11 @@ const EYE_STAND := 1.55
 const EYE_CROUCH := 1.05
 const HEIGHT_STAND := 1.75
 const HEIGHT_CROUCH := 1.25
+const SPAWN_LIFT := 0.15          # offset vertical anti-clip al respawnear
+const SPRAY_RANGE := 5.0
+const SPRAY_COOLDOWN := 8.0
+const VM_WPOS := Vector3(0.26, -0.22, -0.42)
+const VM_WROT := Vector3(0, 4, 0)
 
 # ---------------------------------------------------------------- identidad
 var net_id := 0
@@ -76,6 +87,13 @@ var spectating := false
 var _spectate_target: Node = null
 var _spectate_free := false
 
+# ---------------------------------------------------------------- camara
+## "1p" (primera persona, viewmodel) o "3p" (tercera persona, SpringArm3D).
+var camera_mode := "1p"
+
+# ---------------------------------------------------------------- spray
+var spray_cooldown := 0.0
+
 # ---------------------------------------------------------------- red/interp
 var _net_pos := Vector3.ZERO
 var _net_yaw := 0.0
@@ -100,7 +118,11 @@ var _loot_hint_key := ""
 
 var _model_anim: Node = null
 var _stand_check: ShapeCast3D = null
+var _stuck_check: ShapeCast3D = null
 var _loot_sensor: Area3D = null
+var _spring: SpringArm3D = null
+var _camera3p: Camera3D = null
+var _was_on_floor := true
 
 
 func _ready() -> void:
@@ -108,11 +130,14 @@ func _ready() -> void:
         _collision.shape = _collision.shape.duplicate()
         _build_hitboxes()
         _build_stand_check()
+        _build_stuck_check()
         _build_loot_sensor()
+        _build_third_person_camera()
         _build_model()
         _setup_weapons()
+        set_camera_mode(SettingsManager.camera_mode, false)
         if is_local:
-                _camera.current = true
+                _camera.current = camera_mode == "1p"
                 Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
                 GameEvents.local_health_changed.emit(health, armor)
                 GameEvents.local_c4_changed.emit(has_c4)
@@ -145,6 +170,7 @@ func _is_authority() -> bool:
 
 func _physics_process(delta: float) -> void:
         throw_cooldown = maxf(0.0, throw_cooldown - delta)
+        spray_cooldown = maxf(0.0, spray_cooldown - delta)
         recoil_offset = lerpf(recoil_offset, 0.0, minf(1.0, delta * 8.0))
 
         if _is_authority():
@@ -202,6 +228,10 @@ func _read_input() -> void:
                 _try_throw_grenade(Utils.GRENADE_SMOKE)
         elif Input.is_action_just_pressed("drop"):
                 _drop_c4()
+        elif Input.is_action_just_pressed("toggle_camera"):
+                toggle_camera_mode()
+        elif Input.is_action_just_pressed("spray"):
+                _try_spray()
 
 
 func _input_locked() -> bool:
@@ -232,6 +262,8 @@ func _handle_movement(delta: float) -> void:
                         in_jump = false
                         if _model_anim != null:
                                 _model_anim.trigger_action("jump_start")
+                        if is_local:
+                                SoundPlayer.play_ui("jump", -10.0)
                 elif in_jump:
                         in_jump = false
                 var target := wish * speed
@@ -247,6 +279,10 @@ func _handle_movement(delta: float) -> void:
 
         move_and_slide()
         _update_crouch(crouching, delta)
+        # Sonido de aterrizaje (solo si la caida fue apreciable).
+        if is_local and alive and not _was_on_floor and is_on_floor():
+                SoundPlayer.play_ui("land", -8.0)
+        _was_on_floor = is_on_floor()
 
 
 func _update_crouch(crouching: bool, delta: float) -> void:
@@ -281,6 +317,20 @@ func _build_stand_check() -> void:
         add_child(_stand_check)
 
 
+## Deteccion de spawn trabado: mismo capsula del cuerpo contra el mundo.
+func _build_stuck_check() -> void:
+        _stuck_check = ShapeCast3D.new()
+        _stuck_check.name = "StuckCheck"
+        var cap := CapsuleShape3D.new()
+        cap.radius = 0.35
+        cap.height = HEIGHT_STAND
+        _stuck_check.shape = cap
+        _stuck_check.collision_mask = 1
+        _stuck_check.position = Vector3(0, HEIGHT_STAND * 0.5, 0)
+        _stuck_check.enabled = false
+        add_child(_stuck_check)
+
+
 func _build_loot_sensor() -> void:
         _loot_sensor = Area3D.new()
         _loot_sensor.name = "LootSensor"
@@ -300,6 +350,85 @@ func _apply_local_camera(_delta: float) -> void:
                 return
         rotation.y = look_yaw
         _head.rotation.x = clampf(look_pitch + recoil_offset, -1.55, 1.55)
+
+
+## ------------------------------------------------------------------ camara 1P/3P
+## 3P: SpringArm3D sobre el hombro derecho con colision contra el mundo
+## (nunca atraviesa paredes). El arma viewmodel se cuelga de la mano y el
+## cuerpo completo queda visible con sus animaciones.
+func _build_third_person_camera() -> void:
+        if not is_local:
+                return  # solo el jugador local necesita camara 3P
+        _spring = SpringArm3D.new()
+        _spring.name = "Spring3P"
+        _spring.spring_length = 2.6
+        _spring.margin = 0.25
+        _spring.collision_mask = 1          # solo mundo: ignora jugadores/hitboxes
+        _spring.position = Vector3(0.38, 0.0, 0.0)
+        _head.add_child(_spring)
+        _camera3p = Camera3D.new()
+        _camera3p.name = "Camera3P"
+        _camera3p.fov = 80.0
+        _camera3p.near = 0.05
+        _spring.add_child(_camera3p)
+        _camera3p.current = false
+
+
+func toggle_camera_mode() -> void:
+        set_camera_mode("3p" if camera_mode == "1p" else "1p", true)
+
+
+func set_camera_mode(mode: String, save := true) -> void:
+        camera_mode = "3p" if mode == "3p" else "1p"
+        _apply_camera_mode()
+        if save and is_local:
+                SettingsManager.set_camera_mode(camera_mode)
+                GameEvents.camera_mode_changed.emit(camera_mode)
+
+
+func _apply_camera_mode() -> void:
+        if _spring == null:
+                return
+        if is_local:
+                _camera.current = alive and camera_mode == "1p"
+                if _camera3p != null:
+                        _camera3p.current = alive and camera_mode == "3p"
+                _viewmodel.visible = alive and camera_mode == "1p"
+        _model.visible = alive and (not is_local or camera_mode == "3p")
+        _mount_weapons(camera_mode == "3p")
+
+
+## Monta las armas en el viewmodel (1P) o en la mano del personaje (3P).
+func _mount_weapons(to_model: bool) -> void:
+        if not is_local:
+                return
+        for slot in weapon_nodes:
+                var w: Node3D = weapon_nodes[slot]
+                if to_model:
+                        var in_model := false
+                        var p := w.get_parent()
+                        while p != null:
+                                if p == _model_anim or p == _model:
+                                        in_model = true
+                                        break
+                                p = p.get_parent()
+                        if in_model:
+                                continue
+                        var attached := false
+                        if _model_anim != null and _model_anim.has_method("attach_to_right_hand"):
+                                attached = _model_anim.attach_to_right_hand(w)
+                        if not attached:
+                                _model.add_child(w)
+                                w.position = Vector3(0.28, 1.05, -0.25)
+                else:
+                        if w.get_parent() != _viewmodel:
+                                if w.get_parent() != null:
+                                        w.get_parent().remove_child(w)
+                                _viewmodel.add_child(w)
+                        w.scale = Vector3.ONE
+                        w.position = VM_WPOS
+                        w.rotation_degrees = VM_WROT
+                        w.set_viewmodel_shadows(false)
 
 
 ## ------------------------------------------------------------------ mouse look
@@ -342,8 +471,8 @@ func _setup_weapons() -> void:
                 w.weapon_id = ids[slot]
                 holder.add_child(w)
                 if is_local:
-                        w.position = Vector3(0.26, -0.22, -0.42)
-                        w.rotation_degrees = Vector3(0, 4, 0)
+                        w.position = VM_WPOS
+                        w.rotation_degrees = VM_WROT
                         w.set_viewmodel_shadows(false)
                 else:
                         w.position = Vector3(0.28, 0.22, -0.12)
@@ -359,6 +488,9 @@ func _setup_weapons() -> void:
         current_weapon = weapon_nodes[1]
         if is_local:
                 GameEvents.local_weapon_changed.emit("rifle", int(current_weapon.mag), int(current_weapon.reserve))
+                # El jugador local arranca en el modo de camara guardado en Settings.
+                if camera_mode == "3p":
+                        _mount_weapons(true)
 
 
 func switch_slot(slot: int) -> void:
@@ -372,8 +504,10 @@ func switch_slot(slot: int) -> void:
                 weapon_nodes[s].visible = s == slot
         current_slot = slot
         current_weapon = weapon_nodes[slot]
-        if is_local and current_weapon != null:
-                GameEvents.local_weapon_changed.emit(current_weapon.weapon_id, int(current_weapon.mag), int(current_weapon.reserve))
+        if is_local:
+                SoundPlayer.play_ui("weapon_change", -8.0)
+                if current_weapon != null:
+                        GameEvents.local_weapon_changed.emit(current_weapon.weapon_id, int(current_weapon.mag), int(current_weapon.reserve))
 
 
 ## Disponibilidad de slots (loot). slot 1 = rifle, slot 2 = pistola.
@@ -535,6 +669,31 @@ func set_has_c4(v: bool) -> void:
                 GameEvents.local_c4_changed.emit(v)
 
 
+## ------------------------------------------------------------------ spray (T)
+## Decal sobre la superficie apuntada. El servidor valida y replica; cada
+## jugador tiene SOLO 1 spray activo (el nuevo reemplaza al anterior) y se
+## limpian al reiniciar la ronda.
+func _try_spray() -> void:
+        if not alive or not _is_authority() or spray_cooldown > 0.0:
+                if is_local and spray_cooldown > 0.0:
+                        SoundPlayer.play_ui("denied", -10.0)
+                return
+        var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+        var origin := get_eye_pos()
+        var to := origin + aim_dir() * SPRAY_RANGE
+        var res := Utils.world_ray(space, origin, to, get_exclude_rids(), true)
+        if not bool(res["hit"]):
+                return
+        spray_cooldown = SPRAY_COOLDOWN
+        var normal: Vector3 = res["normal"] if res.has("normal") else Vector3.UP
+        var mm: Node = GameEvents.match_manager
+        if mm != null:
+                mm.request_spray(net_id, res["pos"] + normal * 0.02, normal,
+                                SettingsManager.spray_id)
+                if is_local:
+                        SoundPlayer.play_ui("ui_click", -8.0)
+
+
 ## ------------------------------------------------------------------ loot
 ## Deteccion local (el peer conoce su posicion real); el servidor valida.
 func _handle_loot_detection(_delta: float) -> void:
@@ -648,8 +807,10 @@ func set_alive_state(a: bool) -> void:
 func _set_alive_state(a: bool) -> void:
         var was_alive := alive
         alive = a
-        _model.visible = a
-        visible = a or is_local  # el cuerpo local se oculta (solo ve su viewmodel)
+        # En 1P el cuerpo local se oculta (solo ve su viewmodel); en 3P se ve
+        # el personaje completo con sus animaciones.
+        _model.visible = a and (not is_local or camera_mode == "3p")
+        visible = a or is_local
         _collision.set_deferred("disabled", not a)
         for zone in _hitboxes:
                 zone.monitorable = a
@@ -657,7 +818,11 @@ func _set_alive_state(a: bool) -> void:
                 if not a and was_alive:
                         _model_anim.play_death()
         if is_local:
-                _viewmodel.visible = a
+                # Muerto: la camara espectador usa _camera (top_level) -> siempre activa.
+                _camera.current = not a or camera_mode == "1p"
+                if _camera3p != null:
+                        _camera3p.current = a and camera_mode == "3p"
+                _viewmodel.visible = a and camera_mode == "1p"
         if not a and was_alive:
                 if is_local:
                         GameEvents.use_progress.emit("plant", -1.0)
@@ -863,8 +1028,11 @@ func aim_dir() -> Vector3:
         return b * Vector3(0, 0, -1)
 
 
-func reset_for_round(pos: Vector3, yaw: float, keep_score: bool = true) -> void:
-        global_position = pos
+func reset_for_round(pos: Vector3, yaw: float) -> void:
+        ## Respawn completo (nueva ronda o deathmatch): posicion con offset
+        ## anti-clip + unstuck, y reset TOTAL de estado para nunca arrastrar
+        ## fisica/agachado/recarga/flash/camara de la vida anterior.
+        global_position = pos + Vector3(0, SPAWN_LIFT, 0)
         look_yaw = yaw
         look_pitch = 0.0
         velocity = Vector3.ZERO
@@ -873,20 +1041,62 @@ func reset_for_round(pos: Vector3, yaw: float, keep_score: bool = true) -> void:
         grenades = {Utils.GRENADE_HE: 1, Utils.GRENADE_FLASH: 2, Utils.GRENADE_SMOKE: 1}
         _plant_progress = 0.0
         _defuse_progress = 0.0
-        _net_pos = pos
+        _net_pos = global_position
+        _net_yaw = yaw
+        _net_pitch = 0.0
         _vis_speed = 0.0
-        _last_vis_pos = pos
-        _set_alive_state(true)
-        # Nueva ronda: inventario completo de nuevo.
-        set_slot_availability(1, true)
-        set_slot_availability(2, true)
+        _last_vis_pos = global_position
+        recoil_offset = 0.0
+        throw_cooldown = 0.0
+        spray_cooldown = 0.0
+        in_move = Vector2.ZERO
+        in_jump = false
+        in_crouch = false
+        in_walk = false
+        in_fire = false
+        in_use = false
+        _was_on_floor = true
+        # Agachado: restaurar altura de colision normal SIN interpolar (si el
+        # respawn ocurre agachado bajo una cobertura, la capsula queda del tamano
+        # incorrecto durante el primer frame y se atraviesa el piso).
+        var shape: CapsuleShape3D = _collision.shape
+        shape.height = HEIGHT_STAND
+        _collision.position.y = HEIGHT_STAND * 0.5
+        _head.position.y = EYE_STAND
+        # Recarga/municion e inventario de armas completo.
         for slot in weapon_nodes:
                 weapon_nodes[slot].reset_ammo()
+        set_slot_availability(1, true)
+        set_slot_availability(2, true)
+        _unstuck_check()
+        _set_alive_state(true)
+        if _model_anim != null and _model_anim.has_method("reset_animation"):
+                _model_anim.reset_animation()
+        _apply_camera_mode()
         switch_slot(1)
         if is_local:
                 GameEvents.local_health_changed.emit(health, armor)
                 GameEvents.local_grenades_changed.emit(grenades)
                 GameEvents.local_weapon_changed.emit("rifle", int(weapon_nodes[1].mag), int(weapon_nodes[1].reserve))
+                GameEvents.local_respawned.emit()
+
+
+## Chequeo anti-clipping: si la capsula queda dentro de geometria (spawn
+## compartido, piso irregular), sube en pasos hasta quedar libre.
+func _unstuck_check() -> void:
+        if _stuck_check == null:
+                return
+        _stuck_check.enabled = true
+        var tries := 0
+        while tries < 14:
+                force_update_transform()
+                _stuck_check.force_shapecast_update()
+                if not _stuck_check.is_colliding():
+                        break
+                global_position += Vector3(0, 0.12, 0)
+                _net_pos = global_position
+                tries += 1
+        _stuck_check.enabled = false
 
 
 func _handle_footsteps(delta: float) -> void:

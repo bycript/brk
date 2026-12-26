@@ -42,7 +42,7 @@ const BACKPACKS := {
 
 
 static func character_ids() -> Array:
-        return ["male", "female"]
+        return ["male", "female", "universal"]
 
 
 static func char_skin_ids() -> Array:

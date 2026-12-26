@@ -14,6 +14,9 @@ const MODEL_HEIGHT := 1.75
 const FACING_YAW := PI
 
 ## Estado locomocion -> nombre de animacion en el GLB.
+## Dos sets: Kenney Mini Characters (male/female) y Quaternius Universal
+## Animation Library (character "universal", CC0, con recarga/salto/crouch
+## reales). Se elige segun el character_id del modelo.
 const LOCOMOTION_ANIMS := {
         "idle": "idle",
         "walk": "walk",
@@ -28,10 +31,30 @@ const ACTION_ANIMS := {
         "melee": "attack-melee-right",
         "pickup": "interact-right",
 }
+const LOCOMOTION_ANIMS_UNIVERSAL := {
+        "idle": "Idle",
+        "walk": "Walk",
+        "sprint": "Jog_Fwd",
+        "jump": "Jump",
+        "fall": "Jump",
+        "crouch": "Crouch_Idle",
+}
+const ACTION_ANIMS_UNIVERSAL := {
+        "shoot": "Pistol_Shoot",
+        "reload": "Pistol_Reload",
+        "melee": "Sword_Attack",
+        "pickup": "PickUp_Table",
+}
+const LOOPED_UNIVERSAL := ["Idle", "Walk", "Jog_Fwd", "Jump",
+                "Crouch_Idle", "Crouch_Fwd", "Pistol_Idle", "Sword_Idle"]
 ## Mapping extendible en runtime (player agrega 'jump_start').
 static var action_anims_extra := {"jump_start": "jump"}
+static var action_anims_extra_universal := {"jump_start": "Jump_Start"}
 const DEATH_ANIM := "die"
+const DEATH_ANIM_UNIVERSAL := "Death01"
 const LOOPED := ["idle", "walk", "sprint", "fall", "crouch", "holding-both-shoot"]
+## Huesos de mano aceptados (Kenney "arm-right", Quaternius "hand_r").
+const HAND_BONES := ["arm-right", "hand_r", "hand-right", "RightHand", "hand_R"]
 
 static var _scene_cache := {}
 
@@ -42,6 +65,8 @@ var _current_loco := ""
 var _action_left := 0.0
 var _action_name := ""
 var _dead := false
+## Set de animaciones activo (Kenney o Quaternius Universal).
+var _universal := false
 var parts := {}   # refs: vest, backpack, mats, arm_attachment...
 
 static func _get_scene(character_id: String) -> PackedScene:
@@ -57,6 +82,7 @@ static func _get_scene(character_id: String) -> PackedScene:
 
 ## Construye el modelo bajo este nodo. Devuelve refs utiles para skins/loot.
 func build(character_id: String, skin_id: String, team: int, backpack_id: String = "bp_none") -> Dictionary:
+        _universal = character_id == "universal"
         var scene := CharacterModel._get_scene(character_id)
         if scene == null:
                 parts = Skins.build_character_model(self, character_id, skin_id, team, backpack_id)
@@ -104,9 +130,10 @@ func _scene_aabb(root: Node) -> AABB:
 func _prepare_anims() -> void:
         if anim_player == null:
                 return
+        var looped: Array = LOOPED_UNIVERSAL if _universal else LOOPED
         for a in anim_player.get_animation_list():
                 var anim := anim_player.get_animation(a)
-                if anim != null and LOOPED.has(a):
+                if anim != null and looped.has(a):
                         anim.loop_mode = Animation.LOOP_LINEAR
 
 
@@ -170,7 +197,11 @@ func _find_meshes(n: Node) -> Array:
 func attach_to_right_hand(node: Node3D) -> bool:
         if skeleton == null:
                 return false
-        var bone := skeleton.find_bone("arm-right")
+        var bone := -1
+        for cand in HAND_BONES:
+                bone = skeleton.find_bone(cand)
+                if bone >= 0:
+                        break
         if bone < 0:
                 return false
         var att := BoneAttachment3D.new()
@@ -222,18 +253,22 @@ func update_animation(delta: float, speed: float, on_floor: bool, crouched: bool
 
 
 func _play_loop(state: String) -> void:
-        var anim: String = LOCOMOTION_ANIMS.get(state, "idle")
+        var anims: Dictionary = LOCOMOTION_ANIMS_UNIVERSAL if _universal else LOCOMOTION_ANIMS
+        var anim: String = anims.get(state, anims.get("idle", "idle"))
         if anim_player.has_animation(anim):
                 anim_player.play(anim, 0.18)
         elif anim_player.has_animation("idle"):
                 anim_player.play("idle", 0.18)
+        elif anim_player.has_animation("Idle"):
+                anim_player.play("Idle", 0.18)
 
 
-## Acciones one-shot: shoot / reload / melee / pickup.
+## Acciones one-shot: shoot / reload / melee / pickup / jump_start.
 func trigger_action(action: String) -> void:
         if anim_player == null or _dead:
                 return
-        var anim: String = ACTION_ANIMS.get(action, action_anims_extra.get(action, ""))
+        var extra: Dictionary = action_anims_extra_universal if _universal else action_anims_extra
+        var anim: String = (ACTION_ANIMS_UNIVERSAL if _universal else ACTION_ANIMS).get(action, extra.get(action, ""))
         if anim == "" or not anim_player.has_animation(anim):
                 return
         _action_name = anim
@@ -243,5 +278,20 @@ func trigger_action(action: String) -> void:
 
 func play_death() -> void:
         _dead = true
-        if anim_player != null and anim_player.has_animation(DEATH_ANIM):
-                anim_player.play(DEATH_ANIM, 0.15)
+        var death := DEATH_ANIM_UNIVERSAL if _universal else DEATH_ANIM
+        if anim_player != null and anim_player.has_animation(death):
+                anim_player.play(death, 0.15)
+
+
+## Resetea el estado de animacion tras un respawn: si el personaje murio,
+## quedaba congelado en la pose de muerte para siempre (bug "nazco bugueado").
+func reset_animation() -> void:
+        _dead = false
+        _action_left = 0.0
+        _action_name = ""
+        _current_loco = ""
+        if anim_player != null:
+                anim_player.speed_scale = 1.0
+                var idle := "Idle" if _universal else "idle"
+                if anim_player.has_animation(idle):
+                        anim_player.play(idle, 0.1)

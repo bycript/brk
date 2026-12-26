@@ -14,11 +14,11 @@ const BULLET_SCENE := preload("res://scenes/weapons/bullet.tscn")
 @export var weapon_id := "rifle"
 
 ## Tuning del modelo GLB por arma: escalar a tamano de juego y corregir la
-## orientacion (los blasters apuntan +Z; la espada apunta +Y).
+## orientacion (los blasters apuntan +Z; la espada y el cuchillo apuntan +Y).
 const MODEL_TUNE := {
 	"rifle": {"path": "res://assets/models/weapons/weapon_rifle.glb", "scale": 0.34, "yaw": 180.0, "pitch": 0.0},
 	"pistol": {"path": "res://assets/models/weapons/weapon_pistol.glb", "scale": 0.32, "yaw": 180.0, "pitch": 0.0},
-	"knife": {"path": "res://assets/models/weapons/weapon_knife.glb", "scale": 0.80, "yaw": 0.0, "pitch": -90.0},
+	"knife": {"path": "res://assets/models/weapons/weapon_knife.glb", "scale": 0.40, "yaw": 0.0, "pitch": -90.0},
 }
 
 var stats := {}

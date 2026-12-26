@@ -56,6 +56,8 @@ El juego detecta el idioma del sistema (`auto`): si es espanol o portugues lo ap
 | **Espectador: cambiar companero** | `Q` / `E` o Click izquierdo / derecho |
 | **Loot: recoger arma** | Pisar el loot (auto si el slot esta libre) |
 | **Loot: intercambiar arma** | `E` cerca del loot |
+| **Camara 1P / 3P** | `V` (alternar en caliente) |
+| **Spray** | `T` (marca en la superficie apuntada; 1 activo por jugador) |
 
 El C4 se planta manteniendo `E` dentro de una zona de bomba (sitios A/B) siendo Terrorista; los CT lo desactivan manteniendo `E` cerca de la bomba plantada.
 
@@ -69,6 +71,16 @@ El C4 se planta manteniendo `E` dentro de una zona de bomba (sitios A/B) siendo 
 
 - El juego inicia en **pantalla completa**. En **Settings > Display mode** (o el boton FS/WIN de la barra del menu) podes cambiar a **Windowed (1280x720)** en caliente; se guarda en `user://settings.cfg`.
 - Al abrir el juego hay una **pantalla de carga** con el logo y precarga en segundo plano de los recursos (menu, mapas, modelos) antes de mostrar el menu principal.
+
+### Novedades v1.2
+
+- **Respawn corregido**: offset de +0.15 m sobre el marcador con anti-clipping (si la capsula queda dentro de geometria se eleva sola), reset total de estado (velocidad, agachado, recarga, flash, recoil, camara) y **spawns unicos** por rotacion + distancia minima (nunca naces dentro de otro jugador; el servidor fija la posicion y la sincroniza). El modelo ya no queda congelado en pose de muerte tras respawnear.
+- **Camara 1P / 3P**: alternas en caliente con `V`. En 1P ves el viewmodel y tu cuerpo esta oculto; en 3P la camara va sobre el hombro con `SpringArm3D` (no atraviesa paredes), ves tu personaje completo animado con el arma colgada de la mano. El modo por defecto se elige en **Settings > Camera mode** y queda guardado. El disparo sale siempre del ojo hacia el centro del crosshair (mismo bullet drop en ambos modos).
+- **HUD competitivo**: panel superior con vivos por equipo + score + reloj, killfeed arriba a la derecha (nombres por color de equipo, marca HS), HP/chaleco/estado abajo-izquierda, tira de slots abajo-derecha (rifle/pistola/cuchillo/granadas/C4) con el activo resaltado, **radar** arriba-izquierda (companeros + C4 plantada, nunca enemigos), crosshair dinamico que se abre al moverse/disparar, hitmarker, barra de recarga/plantar/desactivar, banner de ronda e indicador de camara (1P/3P).
+- **Sprays (tecla T)**: decal sobre la superficie apuntada; solo **1 spray activo por jugador** (el nuevo reemplaza al anterior), replicado en red y limpiado al reiniciar la ronda. Elegis el diseño en **Settings > Spray**.
+- **Tercer personaje "Universal"** (Locker > Characters): modelo Quaternius con animaciones completas (recarga, salto, agachado, muerte reales).
+- **Sonidos**: disparo de rifle y cuchillo de una libreria CC0 real, y sonidos de cambio de arma / salto / aterrizaje de Kenney Starter Kit FPS.
+- **Mapas texturizados**: suelos, paredes y sitios de bomba con texturas grid de Kenney Prototype Textures (CC0).
 
 ## 5. Play Offline (vs Bots)
 

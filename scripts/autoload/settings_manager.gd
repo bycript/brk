@@ -16,6 +16,11 @@ var sfx_volume := 0.8
 var low_graphics := true
 ## "fullscreen" (por defecto, pantalla completa) o "windowed" (1280x720).
 var display_mode := "fullscreen"
+## Camara por defecto: "1p" (primera persona) o "3p" (tercera persona).
+## Se puede alternar en caliente con la tecla V dentro de la partida.
+var camera_mode := "1p"
+## Spray equipado (textura PNG en assets/sprays/, tecla T en partida).
+var spray_id := "spray_logo"
 var player_name := "Player"
 var admin_token := ""
 
@@ -110,6 +115,19 @@ func set_fullscreen(enabled: bool) -> void:
         set_display_mode("fullscreen" if enabled else "windowed")
 
 
+## Camara 1P/3P: se aplica en el proximo spawn (o al alternar con V en vivo).
+func set_camera_mode(mode: String) -> void:
+        camera_mode = "3p" if mode == "3p" else "1p"
+        save_settings()
+        settings_changed.emit()
+
+
+func set_spray_id(id: String) -> void:
+        spray_id = id
+        save_settings()
+        settings_changed.emit()
+
+
 func apply_graphics_to_viewport(vp: Viewport) -> void:
         if vp == null:
                 return
@@ -149,6 +167,8 @@ func save_settings() -> void:
         cfg.set_value("video", "locale_mode", locale_mode)
         cfg.set_value("video", "low_graphics", low_graphics)
         cfg.set_value("video", "display_mode", display_mode)
+        cfg.set_value("video", "camera_mode", camera_mode)
+        cfg.set_value("locker", "spray_id", spray_id)
         cfg.set_value("input", "sensitivity", sensitivity)
         cfg.set_value("audio", "master_volume", master_volume)
         cfg.set_value("audio", "sfx_volume", sfx_volume)
@@ -177,6 +197,8 @@ func _load_settings() -> void:
         else:
                 display_mode = "fullscreen"
         sensitivity = float(cfg.get_value("input", "sensitivity", 1.0))
+        camera_mode = "3p" if str(cfg.get_value("video", "camera_mode", "1p")) == "3p" else "1p"
+        spray_id = str(cfg.get_value("locker", "spray_id", "spray_logo"))
         master_volume = float(cfg.get_value("audio", "master_volume", 0.8))
         sfx_volume = float(cfg.get_value("audio", "sfx_volume", 0.8))
         player_name = str(cfg.get_value("profile", "player_name", "Player"))

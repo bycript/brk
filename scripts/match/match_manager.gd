@@ -14,6 +14,7 @@ const GRENADE_SCENE := preload("res://scenes/weapons/grenade.tscn")
 const SMOKE_SCRIPT := preload("res://scripts/weapons/smoke_zone.gd")
 const LOOT_SCRIPT := preload("res://scripts/gameplay/loot_pickup.gd")
 const CORPSE_SCRIPT := preload("res://scripts/gameplay/corpse.gd")
+const SPRAY_SCRIPT := preload("res://scripts/gameplay/spray_decal.gd")
 
 const PHASE_FREEZE := 0
 const PHASE_LIVE := 1
@@ -52,6 +53,8 @@ var _bot_counter := 0
 var _loot_nodes := {}
 var _loot_counter := 0
 var _weapon_flags := {}   # net_id -> int (bit0 rifle, bit1 pistola), autoridad host
+var _spray_nodes := {}    # pid -> node (1 spray activo por jugador)
+var _spray_cooldowns := {} # pid -> tiempo restante (validado por el host)
 
 
 func _ready() -> void:
@@ -97,10 +100,16 @@ func _host_setup() -> void:
 func _physics_process(delta: float) -> void:
         if NetworkManager.is_host():
                 _host_tick(delta)
+                _spray_tick(delta)
         _broadcast_accum += delta
         if _broadcast_accum >= 1.0:
                 _broadcast_accum = 0.0
                 _broadcast_state()
+
+
+func _spray_tick(delta: float) -> void:
+        for pid in _spray_cooldowns.keys():
+                _spray_cooldowns[pid] = maxf(0.0, float(_spray_cooldowns[pid]) - delta)
 
 
 func _host_tick(delta: float) -> void:
@@ -382,6 +391,7 @@ func _end_round(winner: int, reason_key: String) -> void:
 @rpc("authority", "call_local", "reliable")
 func rpc_round_end(winner: int, reason_key: String) -> void:
         GameEvents.emit_toast(TranslationServer.translate(reason_key), false)
+        GameEvents.round_banner.emit(TranslationServer.translate(reason_key))
         GameEvents.bomb_state_changed.emit(bomb_state, bomb_site)
 
 
@@ -426,6 +436,9 @@ func _round_reset_all() -> void:
         bomb_state = Utils.BOMB_CARRIED
         bomb_site = ""
         bomb_pos = Vector3.ZERO
+        _spray_cooldowns.clear()
+        if GameEvents.current_map != null and GameEvents.current_map.has_method("reset_spawn_tracking"):
+                GameEvents.current_map.reset_spawn_tracking()
         var spawns := {}
         for pid in actors:
                 var team := int(NetworkManager.players.get(pid, {}).get("team", 0))
@@ -446,9 +459,11 @@ func rpc_round_reset(spawns: Dictionary) -> void:
         GameEvents.use_progress.emit("plant", -1.0)
         GameEvents.use_progress.emit("defuse", -1.0)
         _clear_corpses()
+        rpc_sprays_clear()
         for lid in _loot_nodes.keys():
                 rpc_loot_remove(str(lid))
         _loot_nodes.clear()
+        GameEvents.round_banner.emit(TranslationServer.translate("HUD_ROUND") % round_num)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -777,6 +792,62 @@ func _fx_explosion(pos: Vector3, scale: float) -> void:
 func _fx_cleanup(light: Node, particles: Node) -> void:
         light.queue_free()
         particles.queue_free()
+
+
+## ------------------------------------------------------------------ sprays
+## 1 spray activo por jugador (el nuevo reemplaza al anterior). Validacion y
+## cooldown en el host; los peers solo crean/borran el quad.
+const SPRAY_COOLDOWN := 8.0
+
+func request_spray(pid: int, pos: Vector3, normal: Vector3, tex_id: String) -> void:
+        if NetworkManager.is_host():
+                server_spray(pid, pos, normal, tex_id)
+        else:
+                rpc_id(1, "rpc_request_spray", pid, pos, normal, tex_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_request_spray(pid: int, pos: Vector3, normal: Vector3, tex_id: String) -> void:
+        if not NetworkManager.is_host():
+                return
+        if multiplayer.get_remote_sender_id() != pid:
+                return
+        server_spray(pid, pos, normal, tex_id)
+
+
+func server_spray(pid: int, pos: Vector3, normal: Vector3, tex_id: String) -> void:
+        if not NetworkManager.is_host():
+                return
+        var a: Node = actors.get(pid)
+        if a == null or not a.alive or float(_spray_cooldowns.get(pid, 0.0)) > 0.0:
+                return
+        var tex := str(tex_id).strip_edges().to_lower()
+        if not tex.begins_with("spray_") or tex.contains("..") or tex.contains("/"):
+                return
+        _spray_cooldowns[pid] = SPRAY_COOLDOWN
+        rpc("rpc_spray_spawn", pid, pos, normal, tex)
+
+
+@rpc("authority", "call_local", "reliable")
+func rpc_spray_spawn(pid: int, pos: Vector3, normal: Vector3, tex_id: String) -> void:
+        if _spray_nodes.has(pid) and is_instance_valid(_spray_nodes[pid]):
+                _spray_nodes[pid].queue_free()
+        var s: Node3D = SPRAY_SCRIPT.new()
+        s.add_to_group("sprays")
+        get_tree().current_scene.add_child(s)
+        s.setup(tex_id, pos, normal)
+        _spray_nodes[pid] = s
+
+
+@rpc("authority", "call_local", "reliable")
+func rpc_sprays_clear() -> void:
+        for pid in _spray_nodes.keys():
+                var n: Node = _spray_nodes[pid]
+                if is_instance_valid(n):
+                        n.queue_free()
+        _spray_nodes.clear()
+        for n in get_tree().get_nodes_in_group("sprays"):
+                (n as Node).queue_free()
 
 
 ## ------------------------------------------------------------------ bots (comandos admin)

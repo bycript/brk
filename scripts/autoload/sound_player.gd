@@ -16,7 +16,10 @@ const INTERNAL_SOUNDS := [
         "shot_rifle", "shot_pistol", "knife", "reload", "explosion",
         "beep", "beep_fast", "flash", "hit", "hurt", "footstep", "ui_click",
         "bounce", "planted", "defused", "denied", "throw",
+        "jump", "land", "weapon_change",
 ]
+## Extensiones soportadas por sonido interno (orden de preferencia).
+const SOUND_EXTS := [".wav", ".ogg"]
 
 var streams := {}
 var external_streams := {}
@@ -24,11 +27,13 @@ var external_streams := {}
 
 func _ready() -> void:
         for n in INTERNAL_SOUNDS:
-                var path: String = INTERNAL_DIR + str(n) + ".wav"
-                if ResourceLoader.exists(path):
-                        var s: AudioStream = load(path)
-                        if s != null:
-                                streams[str(n)] = s
+                for ext in SOUND_EXTS:
+                        var path: String = INTERNAL_DIR + str(n) + ext
+                        if ResourceLoader.exists(path):
+                                var s: AudioStream = load(path)
+                                if s != null:
+                                        streams[str(n)] = s
+                                        break
         _index_external()
 
 

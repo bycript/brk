@@ -75,27 +75,51 @@ func _run_autotest() -> void:
         _check(failures, "display_mode_default", SettingsManager.display_mode == "fullscreen")
         _check(failures, "modelos_personaje", ResourceLoader.exists("res://assets/models/characters/character_male.glb") and ResourceLoader.exists("res://assets/models/characters/character_female.glb"))
         _check(failures, "modelos_armas", ResourceLoader.exists("res://assets/models/weapons/weapon_rifle.glb") and ResourceLoader.exists("res://assets/models/weapons/c4_pack.glb"))
-        var cm: Node = load("res://scripts/gameplay/character_model.gd").new()
-        cm.build("male", "default", Utils.TEAM_CT)
-        var ap: AnimationPlayer = cm.anim_player
-        _check(failures, "personaje_animado", ap != null and ap.has_animation("walk") and ap.has_animation("die") and ap.has_animation("holding-both-shoot"))
-        if ap != null:
-                var die_anim := ap.get_animation("die")
-                _check(failures, "anim_muerte_valida", die_anim != null and die_anim.length >= 0.3)
-        cm.free()
+
+        # --- sistemas v1.2 (camara 1P/3P, sprays, respawn, universal, HUD) ---
+        _check(failures, "input_camara_toggle", InputMap.has_action("toggle_camera"))
+        _check(failures, "input_spray", InputMap.has_action("spray"))
+        _check(failures, "camera_mode_setting", SettingsManager.camera_mode == "1p" or SettingsManager.camera_mode == "3p")
+        _check(failures, "sprays_assets", ResourceLoader.exists("res://assets/sprays/spray_logo.png") and ResourceLoader.exists("res://assets/sprays/spray_skull.png") and ResourceLoader.exists("res://assets/sprays/spray_target.png") and ResourceLoader.exists("res://assets/sprays/spray_tag.png"))
+        _check(failures, "spray_decal_script", load("res://scripts/gameplay/spray_decal.gd") != null)
+        _check(failures, "radar_script", load("res://scripts/ui/radar.gd") != null)
+        _check(failures, "sonidos_nuevos", SoundPlayer.streams.has("jump") and SoundPlayer.streams.has("land") and SoundPlayer.streams.has("weapon_change"))
+        _check(failures, "texturas_mapas", ResourceLoader.exists("res://assets/textures/tex_dark.png") and ResourceLoader.exists("res://assets/textures/tex_light.png"))
+        _check(failures, "personaje_universal", ResourceLoader.exists("res://assets/models/characters/character_universal.glb"))
+        var um: Node = load("res://scripts/gameplay/character_model.gd").new()
+        um.build("universal", "default", Utils.TEAM_T)
+        var uap: AnimationPlayer = um.anim_player
+        _check(failures, "universal_animaciones", uap != null and uap.has_animation("Pistol_Reload") and uap.has_animation("Death01") and uap.has_animation("Crouch_Idle") and uap.has_animation("Jump"))
+        _check(failures, "model_reset_anim", um.has_method("reset_animation"))
+        um.free()
         _check(failures, "loot_script", load("res://scripts/gameplay/loot_pickup.gd") != null)
         _check(failures, "corpse_script", load("res://scripts/gameplay/corpse.gd") != null)
         var mm_script: Script = load("res://scripts/match/match_manager.gd")
         var mm_probe: Node = mm_script.new()
         _check(failures, "loot_y_corpses_en_match", FileAccess.file_exists("res://scripts/match/match_manager.gd") and mm_probe.has_method("rpc_loot_taken") and mm_probe.has_method("_spawn_corpse"))
         mm_probe.free()
+        var mm_script2: Script = load("res://scripts/match/match_manager.gd")
+        var mm_probe2: Node = mm_script2.new()
+        _check(failures, "sprays_en_match", mm_probe2.has_method("rpc_spray_spawn") and mm_probe2.has_method("rpc_sprays_clear") and mm_probe2.has_method("server_spray"))
+        mm_probe2.free()
         var bscene: PackedScene = load("res://scenes/weapons/bullet.tscn")
         var binst: Node = bscene.instantiate()
         _check(failures, "bala_trazadora", binst.get_node_or_null("Streak") != null and binst.get_node_or_null("Trail") != null)
         binst.free()
         _check(failures, "props_mapa", ResourceLoader.exists("res://assets/models/props/shipping-container-a.glb"))
         _check(failures, "font_menu", ResourceLoader.exists("res://assets/ui/fonts_archivo_black.ttf"))
-        _check(failures, "traducciones_nuevas", TranslationServer.translate("SET_DISPLAY_MODE") != "SET_DISPLAY_MODE" and TranslationServer.translate("LOADING_ASSETS") != "LOADING_ASSETS")
+        var cm2: Node = load("res://scripts/gameplay/character_model.gd").new()
+        cm2.build("male", "default", Utils.TEAM_CT)
+        var ap: AnimationPlayer = cm2.anim_player
+        _check(failures, "personaje_animado", ap != null and ap.has_animation("walk") and ap.has_animation("die") and ap.has_animation("holding-both-shoot"))
+        if ap != null:
+                var die_anim := ap.get_animation("die")
+                _check(failures, "anim_muerte_valida", die_anim != null and die_anim.length >= 0.3)
+        cm2.free()
+        var hud_probe: Node = load("res://scripts/ui/hud.gd").new()
+        _check(failures, "hud_metodos", hud_probe.has_method("_update_crosshair") and hud_probe.has_method("_update_slots") and hud_probe.has_method("_build_radar"))
+        hud_probe.free()
+        _check(failures, "traducciones_nuevas", TranslationServer.translate("SET_DISPLAY_MODE") != "SET_DISPLAY_MODE" and TranslationServer.translate("LOADING_ASSETS") != "LOADING_ASSETS" and TranslationServer.translate("SET_CAMERA_MODE") != "SET_CAMERA_MODE")
 
         var err := NetworkManager.start_offline("de_warehouse", "medium", 2)
         _check(failures, "offline_start", err == "")
@@ -106,6 +130,43 @@ func _run_autotest() -> void:
         if mm != null:
                 _check(failures, "actores_spawned", mm.actors.size() >= 5)
                 _check(failures, "registros_jugadores", NetworkManager.players.size() >= 5)
+                # Spawns seguros: nunca eligen un punto ocupado por un actor vivo
+                # (distancia >= 2.0 m) y con puntos libres no repiten consecutivos.
+                var mp: Node = GameEvents.current_map
+                if mp != null and mp.has_method("pick_spawn"):
+                        mp.reset_spawn_tracking()
+                        var picks: Array = [mp.pick_spawn(Utils.TEAM_CT), mp.pick_spawn(Utils.TEAM_CT), mp.pick_spawn(Utils.TEAM_CT)]
+                        var clear_of_actors := true
+                        for a0 in mm.actors:
+                                var act: Node = mm.actors[a0]
+                                if act != null and is_instance_valid(act) and act.alive:
+                                        for p in picks:
+                                                if act.global_position.distance_to(p) < 2.0:
+                                                        clear_of_actors = false
+                        _check(failures, "spawn_libre_de_actores", clear_of_actors)
+                        # Rotacion: con puntos libres (a >2 m de actores) el picker
+                        # no repite; con pocos libres la repeticion es aceptable.
+                        var free_pts := 0
+                        if mp.has_method("spawn_points_ct"):
+                                for sp in mp.spawn_points_ct:
+                                        var occupied := false
+                                        for a0 in mm.actors:
+                                                var act2: Node = mm.actors[a0]
+                                                if act2 != null and is_instance_valid(act2) and act2.alive \
+                                                                and act2.global_position.distance_to(sp) < 2.0:
+                                                        occupied = true
+                                        if not occupied:
+                                                free_pts += 1
+                        var distinct := 0
+                        for i in picks.size():
+                                var dup := false
+                                for j in i:
+                                        if picks[j] == picks[i]:
+                                                dup = true
+                                if not dup:
+                                        distinct += 1
+                        _check(failures, "spawns_rotativos", distinct >= 2 or free_pts < 2)
+                        _check(failures, "spawn_lift", picks[0].y > 0.0)
                 var bot_id := 0
                 for pid in mm.actors:
                         if mm.actors[pid].is_bot:
