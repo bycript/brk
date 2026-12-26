@@ -1,0 +1,30 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon.gd" id="1"]
+
+[sub_resource type="BoxMesh" id="pistol_body"]
+size = Vector3(0.05, 0.09, 0.26)
+
+[sub_resource type="BoxMesh" id="pistol_slide"]
+size = Vector3(0.045, 0.045, 0.2)
+
+[sub_resource type="BoxMesh" id="pistol_grip"]
+size = Vector3(0.04, 0.1, 0.06)
+
+[node name="WeaponPistol" type="Node3D"]
+script = ExtResource("1")
+weapon_id = "pistol"
+
+[node name="Body" type="MeshInstance3D" parent="."]
+mesh = SubResource("pistol_body")
+
+[node name="Accent" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.05, -0.02)
+mesh = SubResource("pistol_slide")
+
+[node name="Mag" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.09, 0.05)
+mesh = SubResource("pistol_grip")
+
+[node name="Muzzle" type="Marker3D" parent="."]
+position = Vector3(0, 0.02, -0.16)

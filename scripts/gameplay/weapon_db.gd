@@ -1,0 +1,86 @@
+## Base de datos de armas (estatica). Cada arma define balistica con caida de
+## bala (bullet_speed + bullet_drop), dispersion acumulativa, retroceso y
+## dano base (multiplicado por zona: head 4x / torso 1x / limbs 0.75x).
+class_name WeaponDB
+
+const STATS := {
+        "rifle": {
+                "key": "WPN_RIFLE",
+                "damage": 30.0,
+                "fire_rate": 0.105,
+                "mag": 30,
+                "reserve": 90,
+                "reload_time": 2.4,
+                "spread_base": 0.7,
+                "spread_per_shot": 0.45,
+                "spread_max": 3.8,
+                "spread_recovery": 3.2,
+                "recoil": 0.75,
+                "bullet_speed": 320.0,
+                "bullet_drop": 0.45,
+                "range": 160.0,
+                "auto": true,
+                "melee": false,
+        },
+        "pistol": {
+                "key": "WPN_PISTOL",
+                "damage": 24.0,
+                "fire_rate": 0.17,
+                "mag": 12,
+                "reserve": 36,
+                "reload_time": 1.9,
+                "spread_base": 0.5,
+                "spread_per_shot": 0.4,
+                "spread_max": 2.6,
+                "spread_recovery": 2.6,
+                "recoil": 0.5,
+                "bullet_speed": 280.0,
+                "bullet_drop": 0.5,
+                "range": 90.0,
+                "auto": false,
+                "melee": false,
+        },
+        "knife": {
+                "key": "WPN_KNIFE",
+                "damage": 55.0,
+                "fire_rate": 0.5,
+                "mag": 0,
+                "reserve": 0,
+                "reload_time": 0.0,
+                "spread_base": 0.0,
+                "spread_per_shot": 0.0,
+                "spread_max": 0.0,
+                "spread_recovery": 0.0,
+                "recoil": 0.0,
+                "bullet_speed": 0.0,
+                "bullet_drop": 0.0,
+                "range": 2.3,
+                "auto": false,
+                "melee": true,
+        },
+}
+
+
+## Nombres para cosas que hacen dano pero no son armas del inventario.
+const EXTRA_NAMES := {
+        "he_grenade": "WPN_HE",
+        "flashbang": "WPN_FLASH",
+        "smoke_grenade": "WPN_SMOKE",
+        "c4": "WPN_C4",
+}
+
+
+static func get_stats(weapon_id: String) -> Dictionary:
+        return STATS.get(weapon_id, STATS["rifle"])
+
+
+static func weapon_ids() -> Array:
+        return ["rifle", "pistol", "knife"]
+
+
+static func display_name(weapon_id: String) -> String:
+        if STATS.has(weapon_id):
+                return TranslationServer.translate(str(STATS[weapon_id]["key"]))
+        if EXTRA_NAMES.has(weapon_id):
+                return TranslationServer.translate(str(EXTRA_NAMES[weapon_id]))
+        return weapon_id

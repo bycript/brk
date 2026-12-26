@@ -1,0 +1,9 @@
+# Godot 4
+.godot/
+export_credentials.cfg
+# Builds
+build/
+# Sistema
+.DS_Store
+Thumbs.db
+*.tmp

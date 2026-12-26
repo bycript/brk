@@ -1,0 +1,206 @@
+# Broke Strike
+
+![Build](https://github.com/bycript/brk/actions/workflows/build.yml/badge.svg)
+
+**Broke Strike** es un shooter tactico multijugador estilo CS 1.6 modernizado, hecho en **Godot 4.8** con renderizador **GL Compatibility (OpenGL 3)** para correr fluido en PCs de bajos recursos (4 GB RAM / graficos integrados). Se distribuye como **ejecutable standalone de Windows** compilado por GitHub Actions, y toda la capa de red esta desacoplada para integrar Steamworks/GodotSteam mas adelante.
+
+- Motor: Godot 4.8 stable (features `4.8` + `GL Compatibility`)
+- Idiomas: EN / ES / PT con deteccion automatica del SO (`OS.get_locale_language()`)
+- Red: ENet multijugador con **"Server Code"** (sin compartir IP publica) + modo mock local
+- Offline: partida contra bots con dificultad Easy / Medium / Hard
+- CI: build automatico de `BrokeStrike.exe` (embed_pck) y **Linux Dedicated Server** headless
+
+---
+
+## 1. Descargar y jugar `BrokeStrike.exe` (GitHub Actions)
+
+1. Entrar a la pestana **Actions** del repo `bycript/brk`.
+2. Abrir el workflow mas reciente de **Build BrokeStrike** (verde).
+3. En la seccion **Artifacts** bajar:
+   - `BrokeStrike-Windows` -> contiene `BrokeStrike.exe` (todo el juego embebido en un unico ejecutable).
+   - `BrokeStrike-LinuxServer` -> servidor dedicado headless (opcional).
+4. Descomprimir el ZIP, correr `BrokeStrike.exe` y jugar. No requiere instalacion ni Steam.
+
+Tambien se puede re-lanzar el build manualmente con **Run workflow** (`workflow_dispatch`).
+
+## 2. Compilar localmente (opcional)
+
+1. Instalar [Godot 4.8 stable](https://godotengine.org/download) (la version standard, no .NET).
+2. Abrir el proyecto (carpeta con `project.godot`) y esperar el primer import.
+3. `Project > Export...` -> preset **Windows Desktop** -> `Export Project`. El preset ya tiene `binary_format/embed_pck=true` y ruta `build/windows/BrokeStrike.exe`.
+
+Los export templates se descargan aparte desde la misma pagina de Godot.
+
+## 3. Primer inicio e idioma
+
+El juego detecta el idioma del sistema (`auto`): si es espanol o portugues lo aplica automaticamente, si no cae a ingles. En **Settings > Language** podes forzar `Auto / EN / ES / PT`. La preferencia se guarda en `user://settings.cfg`.
+
+## 4. Controles
+
+| Accion | Tecla |
+| --- | --- |
+| Moverse | `W A S D` |
+| Caminar (silencioso) | `Shift` |
+| Agacharse | `Ctrl` |
+| Saltar | `Espacio` |
+| Disparar | Click izquierdo |
+| Recargar | `R` |
+| Armas (rifle / pistola / cuchillo) | `1` `2` `3` o rueda del mouse |
+| Granada HE / Flashbang / Smoke | `4` / `5` / `6` |
+| Usar (plantar / desactivar C4, mantener) | `E` |
+| Tirar el C4 al piso | `G` |
+| Scoreboard | `Tab` (mantener) |
+| Panel de admin | `F6` |
+| Menu de pausa | `Esc` |
+
+El C4 se planta manteniendo `E` dentro de una zona de bomba (sitios A/B) siendo Terrorista; los CT lo desactivan manteniendo `E` cerca de la bomba plantada.
+
+## 5. Play Offline (vs Bots)
+
+Menu > **Play Offline (vs Bots)**: elegir mapa (`Defusal: Warehouse` o `Deathmatch: Crossfire`), dificultad (`Easy`, `Medium`, `Hard`) y cantidad de bots por equipo. Los bots ajustan tiempo de reaccion, error de punteria, ritmo de rafaga, FOV, strafe y punteria a la cabeza segun dificultad; en modo bomba los T llevan y plantan el C4 y los CT patrullan y lo desactivan.
+
+## 6. Multijugador por "Server Code" (sin exponer tu IP)
+
+El cliente nunca comparte la IP del host. En el menu: **Join by Server Code** e ingresar un codigo `BRK-XXXX` (o una IP de LAN para pruebas directas, ej `192.168.1.5:7777`).
+
+- **Modo mock (actual):** sin backend, `BRK-4821` resuelve a `127.0.0.1:7777`, listo para probar en la misma maquina o LAN con **Create Server**.
+- **Relay real (futuro):** configurar el endpoint en `user://resolver.cfg` (o la variable de entorno `SERVER_RESOLVER_URL`). Contrato:
+
+```
+GET {SERVER_RESOLVER_URL}?code=BRK-4821
+
+200 OK
+{
+  "ok": true,
+  "address": "relay.brokestrike.net",  // endpoint del relay/proxy, NUNCA la IP del host
+  "port": 7777,
+  "token": "sesion-opaca",
+  "region": "sa-east-1"
+}
+```
+
+Esto esta pensado para el modelo donde el jugador paga un servidor mensual en la store del juego: el backend emite el codigo y solo expone el relay.
+
+### Crear servidor
+
+Menu > **Create Server**: nombre, mapa, modo, dificultad de bots, contrasena opcional, `admin_token` y puerto. Tambien hay **servidor dedicado headless** (build Linux):
+
+```bash
+./BrokeStrikeServer.x86_64 --headless -- +server map=de_warehouse bots=2 difficulty=medium port=7777 password=secreta admin_token=brk-admin
+```
+
+## 7. Administracion (dueño del servidor)
+
+Con `F6` (o desde pausa) se abre el panel de admin: solo el **host** o clientes cuyo `admin_token` (Settings) coincida con el del servidor.
+
+- **Kick** / **Ban** / **Slay** sobre el jugador seleccionado.
+- **Votemap**: iniciara una votacion de cambio de mapa para todos los jugadores (20 s, la gana el mapa con mas votos; empates al azar).
+- **Bots**: agregar/quitar bots y cambiar su dificultad en caliente.
+- Los **bans persisten** en `user://bans.cfg` del servidor (por nombre; con el relay real se sumaran IP/cuenta).
+
+## 8. Modos y "plugins" (feature flags por licencia)
+
+En vez de cargar scripts externos inseguros, los modos son modulos internos activados por licencia (mock por ahora, real con la store):
+
+| Plugin | Estado mock |
+| --- | --- |
+| `bomb` (defuse) | Siempre activo (core) |
+| `deathmatch` | Activo (gratis) |
+| `mix` (5v5 competitivo) | Requiere licencia |
+| `capture_the_flag` | Requiere licencia |
+| `extra_slots` | Sube los slots del servidor de 16 a 32 |
+
+En **Locker > Plugins** se pueden "comprar" con monedas mock para probar el flujo completo (la compra real reemplazara `StoreManager.buy()` por la validacion de recibo).
+
+## 9. Store / Locker (preview)
+
+**Locker / Store**: skins de personajes (Hombre/Mujer x default/navy/desert), skins de armas (rifle/pistola/cuchillo) y mochilas. Solo se transmite por red el `skin_id` (un string corto), nunca modelos pesados. Moneda mock: 5000 CC iniciales.
+
+## 10. Sonidos personalizados (MP3, max 10 segundos)
+
+`SoundPlayer` carga MP3 externos con `AudioStreamMP3.load_from_file()` y **valida la duracion estrictamente**: si supera **10.0 s** se rechaza con aviso en pantalla y log.
+
+Pegar los `.mp3` en la carpeta de datos del juego:
+
+| SO | Ruta `user://` |
+| --- | --- |
+| Windows | `%APPDATA%\Godot\app_userdata\Broke Strike\sounds\` |
+| Linux | `~/.local/share/godot/app_userdata/Broke Strike/sounds/` |
+| macOS | `~/Library/Application Support/Godot/app_userdata/Broke Strike/sounds/` |
+
+Los sonidos se indexan al iniciar y pueden dispararse con `SoundPlayer.play_external("nombre")`.
+
+## 11. Agregar contenido
+
+### Mapas
+
+1. Crear `scenes/maps/mi_mapa.tscn` con raiz `Node3D` + script `res://scripts/match/map_base.gd` (geometria CSG con `use_collision = true`).
+2. Incluir los grupos requeridos:
+   - `spawn_ct` y `spawn_t`: nodos `Marker3D` de spawn.
+   - `waypoints`: `Marker3D` para el grafo de navegacion de bots (se auto-conectan con linea de vista <= 10 m).
+   - `bombsite_a` / `bombsite_b`: `Area3D` (collision layer 32) con `metadata/site = "A"` / `"B"` (solo modo bomba).
+3. Registrar en `scripts/match/map_registry.gd` (id, escena, clave de traduccion, modo).
+4. Agregar las traducciones del nombre en `localization/translations.csv`.
+
+### Skins
+
+Agregar paletas en `scripts/gameplay/skins.gd` (`CHAR_SKINS`, `WEAPON_SKINS`, `BACKPACKS`) y el item al catalogo de `scripts/autoload/store_manager.gd`. El equipado se guarda en `settings.cfg` y viaja por red como `skin_id`.
+
+### Traducciones
+
+`localization/translations.csv` (columnas `keys,en,es,pt`). Al abrir el proyecto el editor importa y genera los `.translation` automaticamente; en CI el paso `--import` lo hace antes de exportar.
+
+## 12. Arquitectura
+
+```
+brk/
+  .github/workflows/build.yml   # CI: export Windows + Linux server
+  project.godot                 # GL Compatibility, autoloads, input map
+  export_presets.cfg            # Windows Desktop (embed_pck) + Linux Server (dedicated)
+  config/resolver_default.cfg   # endpoint del ServerResolver (mock por defecto)
+  localization/translations.csv # EN / ES / PT
+  scripts/
+    autoload/                   # Settings, GameEvents, SoundPlayer, ServerResolver,
+                                # NetworkManager, AdminManager, Store, Plugins, Bootstrap
+    core/utils.gd               # raycasts, humo, constantes de equipos/estados
+    gameplay/                   # WeaponDB (balistica), Skins (materiales por skin_id)
+    player/player.gd            # movimiento CS, armas, granadas, C4, sync red
+    weapons/                    # weapon.gd, bullet.gd (bullet drop), grenade.gd,
+                                # smoke_zone.gd, c4.gd
+    bots/bot_controller.gd      # IA Easy/Medium/Hard sobre waypoints
+    match/                      # match_manager.gd (rondas/C4/scores), map_base.gd, map_registry.gd
+    ui/                         # main_menu.gd, hud.gd, admin_panel.gd
+  scenes/                       # player, weapons, maps (CSG), ui
+  assets/audio/                 # WAVs procedurales (tools/gen_sounds.py)
+  tools/gen_sounds.py
+```
+
+Puntos de diseño:
+
+- **Autoridad del servidor**: dano, rondas, C4 y bots solo se ejecutan en el host; los clientes piden (`rpc_request_damage`, `request_plant`...) y aplican estados broadcasteados.
+- **Replicacion manual liviana**: el peer con autoridad envia su transform a 20 Hz (`rpc_state` unreliable); los remotos interpolan. No se usan MultiplayerSynchronizer para tener control total del trafico.
+- **Granadas**: cada peer simula su copia fisica local; la detonacion la reporta la instancia del tirador al servidor, que calcula dano HE (con linea de vision), ceguera de flash (angulo/distancia) y broadcastea efectos.
+- **Vision y humo**: `Utils.vision_clear()` combina raycast contra el mundo + esferas de humo registradas en `GameEvents.smoke_zones`; lo usan bots y flashes.
+- **Desacoplado para Steam**: el matching vive en `ServerResolver`; para GodotSteam solo se reemplaza esa pieza.
+
+## 13. Tests headless (CI y local)
+
+```bash
+godot --headless --path . --import              # import + traduccion
+godot --headless --path . -- +autotest          # smoke test E2E (partida offline con bots)
+godot --headless --path . -- +server port=7777  # servidor dedicado local
+godot --headless --path . -- +autotest_net code=BRK-4821   # cliente de prueba (otra terminal)
+```
+
+El workflow ejecuta `--import`, `+autotest` y exporta ambos targets en cada push a `main`.
+
+## 14. Simplificaciones conocidas / roadmap
+
+- El dano de clientes al servidor es "confiado" (modelo tipico de shooters cooperativos); para competitivo serio habra validacion server-side de trayectorias.
+- Los modelos son primitivas low-poly (estetica limpia intencional); el pipeline de skins ya esta listo para GLB reales.
+- `mix` y `capture_the_flag` estan como plugins licenciables con UI, pendientes de reglas de juego propias.
+- Roadmap: backend relay real + pagos en store, GodotSteam (lobby y overlay), bans por IP/cuenta via relay, ranked 5v5.
+
+## 15. Licencia
+
+Uso interno de bycript. Todos los derechos reservados hasta definicion final.

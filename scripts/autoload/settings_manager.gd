@@ -1,0 +1,165 @@
+## Ajustes del jugador (autoload). Persiste en user://settings.cfg y aplica:
+## idioma (auto/EN/ES/PT con deteccion del SO), sensibilidad, volumenes,
+## graficos bajos, ventana, nombre, personaje y skins equipadas.
+extends Node
+
+signal settings_changed
+
+const SUPPORTED_LANGS := ["en", "es", "pt"]
+const SETTINGS_PATH := "user://settings.cfg"
+
+## "auto" detecta el idioma del SO; si no esta soportado cae a "en".
+var locale_mode := "auto"
+var sensitivity := 1.0
+var master_volume := 0.8
+var sfx_volume := 0.8
+var low_graphics := true
+var fullscreen := false
+var player_name := "Player"
+var admin_token := ""
+
+## Elecciones visuales del jugador (Locker).
+var character_id := "male"
+var skin_character := "default"
+var skin_rifle := "rifle_default"
+var skin_pistol := "pistol_default"
+var skin_knife := "knife_default"
+var skin_backpack := "bp_none"
+
+
+func _ready() -> void:
+	_load_settings()
+	_apply_locale()
+	_apply_audio()
+	_apply_window()
+	settings_changed.emit()
+
+
+## ------------------------------------------------------------------ idioma
+func set_locale_mode(mode: String) -> void:
+	locale_mode = mode
+	_apply_locale()
+	save_settings()
+	settings_changed.emit()
+
+
+func current_language() -> String:
+	if locale_mode != "auto" and SUPPORTED_LANGS.has(locale_mode):
+		return locale_mode
+	var sys := OS.get_locale_language()
+	return sys if SUPPORTED_LANGS.has(sys) else "en"
+
+
+func _apply_locale() -> void:
+	TranslationServer.set_locale(current_language())
+
+
+## ------------------------------------------------------------------ audio
+func set_master_volume(v: float) -> void:
+	master_volume = clampf(v, 0.0, 1.0)
+	_apply_audio()
+	save_settings()
+	settings_changed.emit()
+
+
+func set_sfx_volume(v: float) -> void:
+	sfx_volume = clampf(v, 0.0, 1.0)
+	_apply_audio()
+	save_settings()
+	settings_changed.emit()
+
+
+func _ensure_bus(bus_name: String) -> int:
+	var idx := AudioServer.get_bus_index(bus_name)
+	if idx == -1:
+		AudioServer.add_bus()
+		idx = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(idx, bus_name)
+		AudioServer.set_bus_send(idx, "Master")
+	return idx
+
+
+func _apply_audio() -> void:
+	var master := _ensure_bus("Master")
+	AudioServer.set_bus_volume_db(master, linear_to_db(maxf(master_volume, 0.0001)))
+	AudioServer.set_bus_mute(master, master_volume <= 0.001)
+	var sfx := _ensure_bus("SFX")
+	AudioServer.set_bus_volume_db(sfx, linear_to_db(maxf(sfx_volume, 0.0001)))
+	AudioServer.set_bus_mute(sfx, sfx_volume <= 0.001)
+
+
+## ------------------------------------------------------------------ graficos / ventana
+func set_low_graphics(enabled: bool) -> void:
+	low_graphics = enabled
+	save_settings()
+	settings_changed.emit()
+
+
+func set_fullscreen(enabled: bool) -> void:
+	fullscreen = enabled
+	_apply_window()
+	save_settings()
+	settings_changed.emit()
+
+
+func apply_graphics_to_viewport(vp: Viewport) -> void:
+	if vp == null:
+		return
+	vp.scaling_3d_scale = 0.75 if low_graphics else 1.0
+	vp.msaa_3d = Viewport.MSAA_DISABLED if low_graphics else Viewport.MSAA_2X
+
+
+func _apply_window() -> void:
+	var win := get_window()
+	if win == null:
+		return
+	win.mode = Window.MODE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED
+
+
+## ------------------------------------------------------------------ perfil
+func set_player_name(name_text: String) -> void:
+	player_name = Utils.sanitize_text(name_text, 16)
+	if player_name.is_empty():
+		player_name = "Player"
+	save_settings()
+	settings_changed.emit()
+
+
+## ------------------------------------------------------------------ persistencia
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("video", "locale_mode", locale_mode)
+	cfg.set_value("video", "low_graphics", low_graphics)
+	cfg.set_value("video", "fullscreen", fullscreen)
+	cfg.set_value("input", "sensitivity", sensitivity)
+	cfg.set_value("audio", "master_volume", master_volume)
+	cfg.set_value("audio", "sfx_volume", sfx_volume)
+	cfg.set_value("profile", "player_name", player_name)
+	cfg.set_value("profile", "admin_token", admin_token)
+	cfg.set_value("locker", "character_id", character_id)
+	cfg.set_value("locker", "skin_character", skin_character)
+	cfg.set_value("locker", "skin_rifle", skin_rifle)
+	cfg.set_value("locker", "skin_pistol", skin_pistol)
+	cfg.set_value("locker", "skin_knife", skin_knife)
+	cfg.set_value("locker", "skin_backpack", skin_backpack)
+	cfg.save(SETTINGS_PATH)
+
+
+func _load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) != OK:
+		return
+	locale_mode = str(cfg.get_value("video", "locale_mode", "auto"))
+	low_graphics = bool(cfg.get_value("video", "low_graphics", true))
+	fullscreen = bool(cfg.get_value("video", "fullscreen", false))
+	sensitivity = float(cfg.get_value("input", "sensitivity", 1.0))
+	master_volume = float(cfg.get_value("audio", "master_volume", 0.8))
+	sfx_volume = float(cfg.get_value("audio", "sfx_volume", 0.8))
+	player_name = str(cfg.get_value("profile", "player_name", "Player"))
+	admin_token = str(cfg.get_value("profile", "admin_token", ""))
+	character_id = str(cfg.get_value("locker", "character_id", "male"))
+	skin_character = str(cfg.get_value("locker", "skin_character", "default"))
+	skin_rifle = str(cfg.get_value("locker", "skin_rifle", "rifle_default"))
+	skin_pistol = str(cfg.get_value("locker", "skin_pistol", "pistol_default"))
+	skin_knife = str(cfg.get_value("locker", "skin_knife", "knife_default"))
+	skin_backpack = str(cfg.get_value("locker", "skin_backpack", "bp_none"))
