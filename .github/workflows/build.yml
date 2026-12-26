@@ -52,7 +52,7 @@ jobs:
         run: $GODOT --headless --path . -- +autotest
 
       - name: Export Windows Desktop (x86_64, embed_pck)
-        run: $GODOT --headless --path . --export-release "Windows Desktop" build/windows/BrokeStrike.exe
+        run: mkdir -p build/windows && $GODOT --headless --path . --export-release "Windows Desktop" build/windows/BrokeStrike.exe
 
       - name: Upload artifact BrokeStrike-Windows
         uses: actions/upload-artifact@v4
@@ -100,7 +100,7 @@ jobs:
         run: $GODOT --headless --path . --import
 
       - name: Export Linux dedicated server
-        run: $GODOT --headless --path . --export-release "Linux Server" build/server/BrokeStrikeServer.x86_64
+        run: mkdir -p build/server && $GODOT --headless --path . --export-release "Linux Server" build/server/BrokeStrikeServer.x86_64
 
       - name: Make server executable
         run: chmod +x build/server/BrokeStrikeServer.x86_64
