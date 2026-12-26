@@ -22,6 +22,17 @@ signal votemap_started(map_ids: Array, duration: float)
 signal votemap_update(counts: Dictionary, time_left: float)
 signal votemap_ended(winner_id: String)
 signal connection_state_changed(state: String)
+signal loot_hint(text_key: String)
+signal spectate_state_changed(active: bool)
+
+## Estado de espectador para el HUD (leido cada frame): {free: bool} o
+## {name: String, hp: int, weapon: String}.
+var spectate_info: Dictionary = {}
+var spectate_active: bool = false:
+        set(v):
+                if spectate_active != v:
+                        spectate_active = v
+                        spectate_state_changed.emit(v)
 
 ## Zonas de humo activas: [{node: Node, pos: Vector3, radius: float}]
 var smoke_zones: Array = []

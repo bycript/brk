@@ -32,6 +32,10 @@ var _admin_panel: Control = null
 var _vote_panel: PanelContainer = null
 var _vote_rows: VBoxContainer = null
 var _vote_buttons := {}
+var _spectate_panel: PanelContainer = null
+var _spectate_info: Label = null
+var _spectate_hint: Label = null
+var _loot_hint_label: Label = null
 
 var _phase := 1
 var _phase_time := 0.0
@@ -67,6 +71,8 @@ func _ready() -> void:
 	GameEvents.votemap_update.connect(_on_vote_update)
 	GameEvents.votemap_ended.connect(_on_vote_end)
 	GameEvents.player_list_changed.connect(func() -> void: _refresh_admin_visibility())
+	GameEvents.spectate_state_changed.connect(_on_spectate_state)
+	GameEvents.loot_hint.connect(_on_loot_hint)
 	GameEvents.scores_changed.connect(func() -> void:
 		if _scoreboard != null and _scoreboard.visible:
 			_build_scoreboard_rows())
@@ -110,6 +116,16 @@ func _process(delta: float) -> void:
 	_scoreboard.visible = Input.is_action_pressed("scoreboard") and NetworkManager.players.size() > 0
 	if _scoreboard.visible:
 		_build_scoreboard_rows()
+	# Info de espectador en vivo.
+	if GameEvents.spectate_active and GameEvents.spectate_info.has("name"):
+		_spectate_info.text = "%s   |   HP %d   |   %s" % [
+					str(GameEvents.spectate_info["name"]),
+					int(GameEvents.spectate_info["hp"]),
+					str(GameEvents.spectate_info["weapon"])]
+		_spectate_hint.text = TranslationServer.translate("SPECTATE_HINT")
+	elif GameEvents.spectate_active:
+		_spectate_info.text = TranslationServer.translate("SPECTATE_NO_MATES")
+		_spectate_hint.text = ""
 
 
 func toast_time_decrement(delta: float) -> void:
@@ -322,6 +338,42 @@ func _build_hud() -> void:
 	_vote_rows.add_theme_constant_override("separation", 6)
 	vote_box.add_child(_vote_rows)
 
+	# Espectador (abajo centro).
+	_spectate_panel = PanelContainer.new()
+	_spectate_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_spectate_panel.position = Vector2(-190, -190)
+	_spectate_panel.visible = false
+	root.add_child(_spectate_panel)
+	var sp_box := VBoxContainer.new()
+	sp_box.add_theme_constant_override("separation", 4)
+	_spectate_panel.add_child(sp_box)
+	var sp_title := Label.new()
+	sp_title.text = TranslationServer.translate("SPECTATING")
+	sp_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sp_title.add_theme_color_override("font_color", ACCENT)
+	sp_title.add_theme_font_size_override("font_size", 15)
+	sp_box.add_child(sp_title)
+	_spectate_info = Label.new()
+	_spectate_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_spectate_info.add_theme_font_size_override("font_size", 18)
+	sp_box.add_child(_spectate_info)
+	_spectate_hint = Label.new()
+	_spectate_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_spectate_hint.add_theme_font_size_override("font_size", 12)
+	_spectate_hint.add_theme_color_override("font_color", Color(0.65, 0.68, 0.74))
+	sp_box.add_child(_spectate_hint)
+
+	# Hint de loot (bajo el crosshair).
+	_loot_hint_label = Label.new()
+	_loot_hint_label.set_anchors_preset(Control.PRESET_CENTER)
+	_loot_hint_label.position = Vector2(-160, 110)
+	_loot_hint_label.custom_minimum_size = Vector2(320, 0)
+	_loot_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loot_hint_label.add_theme_font_size_override("font_size", 14)
+	_loot_hint_label.add_theme_color_override("font_color", ACCENT)
+	_loot_hint_label.visible = false
+	root.add_child(_loot_hint_label)
+
 	# Pausa.
 	_pause_panel = PanelContainer.new()
 	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -488,6 +540,19 @@ func _on_vote_end(winner_id: String) -> void:
 	_vote_panel.visible = false
 	if winner_id != "":
 		GameEvents.emit_toast(TranslationServer.translate("VOTE_YOUR_VOTE") + ": " + MapRegistry.display_name(winner_id), false)
+
+
+## ------------------------------------------------------------------ espectador / loot
+func _on_spectate_state(active: bool) -> void:
+	_spectate_panel.visible = active
+	if not active:
+		_spectate_info.text = ""
+
+
+func _on_loot_hint(text_key: String) -> void:
+	_loot_hint_label.visible = text_key != ""
+	if text_key != "":
+		_loot_hint_label.text = TranslationServer.translate(text_key)
 
 
 func _refresh_admin_visibility() -> void:

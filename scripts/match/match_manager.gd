@@ -12,6 +12,8 @@ const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const C4_SCENE := preload("res://scenes/weapons/c4.tscn")
 const GRENADE_SCENE := preload("res://scenes/weapons/grenade.tscn")
 const SMOKE_SCRIPT := preload("res://scripts/weapons/smoke_zone.gd")
+const LOOT_SCRIPT := preload("res://scripts/gameplay/loot_pickup.gd")
+const CORPSE_SCRIPT := preload("res://scripts/gameplay/corpse.gd")
 
 const PHASE_FREEZE := 0
 const PHASE_LIVE := 1
@@ -47,6 +49,9 @@ var _c4_node: Node3D = null
 var _dropped_node: Node3D = null
 var _broadcast_accum := 0.0
 var _bot_counter := 0
+var _loot_nodes := {}
+var _loot_counter := 0
+var _weapon_flags := {}   # net_id -> int (bit0 rifle, bit1 pistola), autoridad host
 
 
 func _ready() -> void:
@@ -291,6 +296,7 @@ func _kill(victim: Node, attacker: int, weapon_id: String, headshot: bool) -> vo
                 NetworkManager.players[victim.net_id]["deaths"] = int(NetworkManager.players[victim.net_id].get("deaths", 0)) + 1
         NetworkManager.server_broadcast_scores()
         rpc("rpc_actor_killed", victim.net_id, killer, weapon_id, headshot)
+        _server_drop_loot(victim)
         if mode == Utils.MODE_DEATHMATCH:
                 if NetworkManager.players.has(killer) and killer != victim.net_id:
                         if int(NetworkManager.players[killer].get("kills", 0)) >= DM_FRAG_LIMIT:
@@ -305,10 +311,33 @@ func _kill(victim: Node, attacker: int, weapon_id: String, headshot: bool) -> vo
 func rpc_actor_killed(victim_id: int, killer_id: int, weapon_id: String, headshot: bool) -> void:
         var v: Node = actors.get(victim_id)
         if v != null:
+                _spawn_corpse(v)
                 v.set_alive_state(false)
         var wname := WeaponDB.display_name(weapon_id)
         GameEvents.kill_happened.emit(NetworkManager.get_player_name(killer_id),
                         NetworkManager.get_player_name(victim_id), wname, headshot)
+
+
+## ------------------------------------------------------------------ cadaveres
+## Cada peer construye su cadaver local (mismo modelo/pose); se limpia en el
+## reinicio de ronda (bombas) o se autolibera en deathmatch.
+func _spawn_corpse(victim: Node) -> void:
+        if victim == null or not is_instance_valid(victim):
+                return
+        var scene := get_tree().current_scene
+        if scene == null:
+                return
+        var corpse: Node3D = CORPSE_SCRIPT.new()
+        scene.add_child(corpse)
+        corpse.global_position = victim.global_position
+        corpse.rotation.y = victim.look_yaw
+        corpse.setup_look(victim.character_id, victim.skin_character, victim.team, victim.skin_backpack)
+        corpse.auto_free = mode == Utils.MODE_DEATHMATCH
+
+
+func _clear_corpses() -> void:
+        for c in get_tree().get_nodes_in_group("corpses"):
+                (c as Node).queue_free()
 
 
 func server_slay(target: int) -> void:
@@ -416,6 +445,10 @@ func rpc_round_reset(spawns: Dictionary) -> void:
                         a.reset_for_round(spawns[pid][0], float(spawns[pid][1]))
         GameEvents.use_progress.emit("plant", -1.0)
         GameEvents.use_progress.emit("defuse", -1.0)
+        _clear_corpses()
+        for lid in _loot_nodes.keys():
+                rpc_loot_remove(str(lid))
+        _loot_nodes.clear()
 
 
 @rpc("authority", "call_local", "reliable")
@@ -816,3 +849,138 @@ func _compute_dm_scores() -> void:
                         t += k
         score_ct = ct
         score_t = t
+
+
+## ------------------------------------------------------------------ loot
+## El host genera el loot al morir un actor y valida la recogida; el resto de
+## los peers solo instancian/eliminan nodos via RPC.
+
+func _server_drop_loot(victim: Node) -> void:
+        if not NetworkManager.is_host() or victim == null or not is_instance_valid(victim):
+                return
+        var pos: Vector3 = victim.global_position
+        var flags := int(_weapon_flags.get(victim.net_id, victim.weapon_flags()))
+        if flags & 1:
+                _spawn_loot("rifle", pos + Vector3(0.5, 0.1, 0), 1)
+        if flags & 2:
+                _spawn_loot("pistol", pos + Vector3(-0.5, 0.1, 0.2), 1)
+        for gtype in victim.grenades:
+                var n := int(victim.grenades[gtype])
+                if n > 0:
+                        _spawn_loot(_grenade_kind_name(gtype), pos + Vector3(0, 0.1, 0.6), n)
+        if victim.has_c4:
+                server_drop_c4(victim.net_id, pos)
+
+
+func _grenade_kind_name(gtype: int) -> String:
+        match int(gtype):
+                Utils.GRENADE_FLASH:
+                        return "grenade_flash"
+                Utils.GRENADE_SMOKE:
+                        return "grenade_smoke"
+        return "grenade_he"
+
+
+func _grenade_kind_int(kind: String) -> int:
+        match kind:
+                "grenade_flash":
+                        return Utils.GRENADE_FLASH
+                "grenade_smoke":
+                        return Utils.GRENADE_SMOKE
+        return Utils.GRENADE_HE
+
+
+func _spawn_loot(kind: String, pos: Vector3, count: int) -> void:
+        _loot_counter += 1
+        var lid := "L%d" % _loot_counter
+        rpc("rpc_loot_spawn", lid, kind, pos, count)
+
+
+@rpc("authority", "call_local", "reliable")
+func rpc_loot_spawn(lid: String, kind: String, pos: Vector3, count: int) -> void:
+        if _loot_nodes.has(lid):
+                return
+        var scene := get_tree().current_scene
+        if scene == null:
+                return
+        var loot: Area3D = LOOT_SCRIPT.new()
+        loot.setup(lid, kind, count)
+        scene.add_child(loot)
+        loot.global_position = pos + Vector3(0, 0.2, 0)
+        _loot_nodes[lid] = loot
+
+
+@rpc("authority", "call_local", "reliable")
+func rpc_loot_remove(lid: String) -> void:
+        if _loot_nodes.has(lid):
+                var n: Node = _loot_nodes[lid]
+                if is_instance_valid(n):
+                        n.queue_free()
+                _loot_nodes.erase(lid)
+
+
+@rpc("authority", "call_local", "reliable")
+func rpc_loot_count(lid: String, new_count: int) -> void:
+        if _loot_nodes.has(lid) and is_instance_valid(_loot_nodes[lid]):
+                (_loot_nodes[lid] as Node).count = new_count
+
+
+## Peticion de recogida (auto al pisar, o swap con E). El host valida con el
+## inventario del picker que ya llego via rpc_state (20 Hz).
+func request_loot_pickup(lid: String, swap: bool) -> void:
+        if NetworkManager.is_host():
+                server_loot_pickup(multiplayer.get_unique_id(), lid, swap)
+        else:
+                rpc_id(1, "rpc_request_loot_pickup", lid, swap)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_request_loot_pickup(lid: String, swap: bool) -> void:
+        if not NetworkManager.is_host():
+                return
+        server_loot_pickup(multiplayer.get_remote_sender_id(), lid, swap)
+
+
+func server_loot_pickup(picker_id: int, lid: String, swap: bool) -> void:
+        if not NetworkManager.is_host():
+                return
+        var loot: Node = _loot_nodes.get(lid)
+        var picker: Node = actors.get(picker_id)
+        if loot == null or picker == null or not picker.alive or not is_instance_valid(loot):
+                return
+        var kind := str(loot.kind)
+        var count := int(loot.count)
+        var taken := false
+        var result := {"kind": kind}
+        if kind == "rifle" or kind == "pistol":
+                var slot := 1 if kind == "rifle" else 2
+                var has_slot := bool(picker.weapon_flags() & (1 if slot == 1 else 2))
+                if has_slot and not swap:
+                        return
+                # Swap: suelta el arma actual en el mismo lugar y toma la nueva.
+                if has_slot and swap:
+                        var lost := "rifle" if slot == 1 else "pistol"
+                        _spawn_loot(lost, loot.global_position, 1)
+                taken = true
+        elif kind.begins_with("grenade_"):
+                var gi := {_grenade_kind_int(kind): count}
+                var left: Dictionary = picker.add_grenades(gi)
+                var added := count - int(left.get(_grenade_kind_int(kind), 0))
+                if added <= 0:
+                        return
+                taken = true
+                result["grenades"] = {_grenade_kind_int(kind): added}
+                if added < count:
+                        # Queda loot en el piso: actualizar cantidad y salir.
+                        rpc("rpc_loot_count", lid, count - added)
+                        taken = false
+        if taken:
+                rpc("rpc_loot_taken", lid, picker_id, result)
+
+
+@rpc("authority", "call_local", "reliable")
+func rpc_loot_taken(lid: String, picker_id: int, result: Dictionary) -> void:
+        rpc_loot_remove(lid)
+        var picker: Node = actors.get(picker_id)
+        if picker != null and is_instance_valid(picker) and picker.has_method("apply_loot_result"):
+                picker.apply_loot_result(result)

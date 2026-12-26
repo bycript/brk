@@ -1,6 +1,9 @@
-## Bala proyectil con caida de bala (bullet drop). Se simula SOLO en el peer
-## con autoridad del tirador (los demas ven una bala visual sin dano).
-## Cada tick: integra gravedad y hace raycast del segmento recorrido.
+## Bala proyectil con caida de bala (bullet drop) y trazadora VISIBLE en
+## movimiento: malla elongada alineada a la velocidad + estela liviana de
+## particulas. Se simula SOLO en el peer con autoridad del tirador (los demas
+## ven la copia visual enviada por rpc_fire_fx, asi la trazadora es visible
+## para el tirador, rivales y espectadores). Cada tick: integra gravedad y
+## raycast del segmento recorrido.
 extends Node3D
 
 var velocity := Vector3.ZERO
@@ -13,9 +16,20 @@ var shooter_rids: Array = []
 var visual_only := false
 var life := 3.0
 
+var _streak: MeshInstance3D = null
+var _trail: CPUParticles3D = null
+
 
 func _ready() -> void:
-	# Alinear el trazador con la velocidad inicial.
+	_streak = get_node_or_null("Streak") as MeshInstance3D
+	_trail = get_node_or_null("Trail") as CPUParticles3D
+	_align_to_velocity()
+	# Ajusta el grosor de la estela segun calidad grafica.
+	if _trail != null:
+		_trail.amount = 8 if SettingsManager.low_graphics else 14
+
+
+func _align_to_velocity() -> void:
 	if velocity.length_squared() > 0.0001:
 		var fwd := velocity.normalized()
 		if absf(fwd.dot(Vector3.UP)) < 0.99:
@@ -38,6 +52,11 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	global_position = to
+	_align_to_velocity()
+	# Estirar la trazadora segun la velocidad (distancia por frame).
+	if _streak != null:
+		var step := from.distance_to(to)
+		_streak.scale = Vector3(1.0, 1.0, clampf(step / 0.85, 0.6, 2.2))
 	remaining_range -= from.distance_to(to)
 	if remaining_range <= 0.0:
 		queue_free()
@@ -53,7 +72,7 @@ func _on_hit(res: Dictionary) -> void:
 			var mm: Node = GameEvents.match_manager
 			if mm != null:
 				mm.request_damage(victim.net_id, str((col as Area3D).get_meta("zone")),
-						weapon_id, res["pos"], shooter.net_id)
+								weapon_id, res["pos"], shooter.net_id)
 
 
 ## Destello breve en el punto de impacto (visual local en cada peer).

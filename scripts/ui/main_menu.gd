@@ -1,23 +1,48 @@
-## Menu principal: Play Offline (vs bots), Join by Server Code, Create Server,
-## Locker/Store (preview), Settings y Quit. La UI se construye por codigo para
-## poder refrescar textos al cambiar de idioma (tr via TranslationServer).
+## Menu principal Broke Strike - diseno editorial limpio inspirado en la UI
+## moderna de Rockstar Games:
+##  - Paleta: negro/carbón profundo (#0b0b0c / #141416), tipografia bold
+##    blanca (Archivo Black), acentos dorados/ámbar (#fcaf17), bordes finos.
+##  - Barra de navegación superior fija con logo + secciones (PLAY / SERVERS /
+##    LOCKER / SETTINGS / QUIT).
+##  - Area principal con tarjetas visuales grandes (Play Offline, Join by
+##    Server Code, Create Server, Locker/Store) con hover sutil.
+##  - Fondo dinamico sutil: diorama 3D low-poly con cámara lenta + viñeta.
+##
+## Funcionalidad completa preservada: idioma Auto/EN/ES/PT, codigo de servidor
+## BRK-XXXX, dificultad de bots, panel de plugins, skins, sonidos MP3 (max
+## 10 s) y el nuevo selector Display Mode (Fullscreen / Windowed).
 extends Control
 
-const PANEL_BG := Color(0.11, 0.13, 0.16, 0.97)
-const ACCENT := Color(1.0, 0.72, 0.2)
+const NAV_BG := Color(0.043, 0.043, 0.047, 0.96)        # #0b0b0c
+const CARD_BG := Color(0.078, 0.078, 0.086, 0.92)       # #141416
+const CARD_BG_HOVER := Color(0.11, 0.11, 0.125, 0.98)
+const ACCENT := Color(0.988, 0.686, 0.09)               # #fcaf17
+const BORDER := Color(0.20, 0.20, 0.22)
+const BORDER_HOVER := Color(0.988, 0.686, 0.09, 0.85)
+const TEXT_DIM := Color(0.62, 0.64, 0.68)
 
-var _buttons := {}          # boton -> clave de traduccion
-var _page_root: PanelContainer = null
+var _heading_font: FontFile = null
+var _nav_buttons := {}            # boton -> clave traduccion
+var _nav_cards := {}              # boton -> clave traduccion
+var _card_buttons: Array = []
+var _page_panel: PanelContainer = null
+var _page_content: VBoxContainer = null
+var _page_title: Label = null
+var _page_root: VBoxContainer = null
 var _current_page := ""
 var _status_label: Label = null
-var _title_label: Label = null
-var _subtitle_label: Label = null
 var _locker_coins: Label = null
-var _page_builder := {}
+var _lang_button: Button = null
+var _display_button: Button = null
+var _viewport: SubViewport = null
+var _orbit_cam: Camera3D = null
+var _orbit := 0.0
+var _hover_tweens := {}
 
 
 func _ready() -> void:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+        _load_font()
         _build_layout()
         _show_page("")
         _refresh_texts()
@@ -27,112 +52,397 @@ func _ready() -> void:
         PluginManager.features_changed.connect(_refresh_texts)
 
 
+func _load_font() -> void:
+        var path := "res://assets/ui/fonts_archivo_black.ttf"
+        if ResourceLoader.exists(path):
+                _heading_font = load(path)
+
+
+func _font(node: Control, size: int) -> void:
+        if _heading_font != null:
+                node.add_theme_font_override("font", _heading_font)
+        node.add_theme_font_size_override("font_size", size)
+
+
+## ------------------------------------------------------------------ layout
 func _build_layout() -> void:
-        # Fondo con degradado.
-        var bg := TextureRect.new()
-        var grad := Gradient.new()
-        grad.colors = PackedColorArray([Color(0.05, 0.06, 0.09), Color(0.12, 0.09, 0.06)])
-        var gt := GradientTexture2D.new()
-        gt.gradient = grad
-        gt.fill_from = Vector2(0, 0)
-        gt.fill_to = Vector2(0, 1)
-        bg.texture = gt
-        bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-        bg.stretch_mode = TextureRect.STRETCH_SCALE
-        add_child(bg)
+        _build_background()
 
-        var center := CenterContainer.new()
-        center.set_anchors_preset(Control.PRESET_FULL_RECT)
-        add_child(center)
+        var root_margin := MarginContainer.new()
+        root_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+        root_margin.add_theme_constant_override("margin_left", 0)
+        root_margin.add_theme_constant_override("margin_right", 0)
+        root_margin.add_theme_constant_override("margin_top", 0)
+        root_margin.add_theme_constant_override("margin_bottom", 0)
+        add_child(root_margin)
 
-        var panel := PanelContainer.new()
-        panel.custom_minimum_size = Vector2(900, 560)
-        panel.add_theme_stylebox_override("panel", _panel_style())
-        center.add_child(panel)
+        var column := VBoxContainer.new()
+        column.add_theme_constant_override("separation", 0)
+        root_margin.add_child(column)
 
-        var margin := MarginContainer.new()
-        margin.add_theme_constant_override("margin_left", 28)
-        margin.add_theme_constant_override("margin_right", 28)
-        margin.add_theme_constant_override("margin_top", 22)
-        margin.add_theme_constant_override("margin_bottom", 22)
-        panel.add_child(margin)
+        _build_navbar(column)
 
-        var vbox := VBoxContainer.new()
-        vbox.add_theme_constant_override("separation", 10)
-        margin.add_child(vbox)
+        var main := MarginContainer.new()
+        main.size_flags_vertical = Control.SIZE_EXPAND_FILL
+        main.add_theme_constant_override("margin_left", 64)
+        main.add_theme_constant_override("margin_right", 64)
+        main.add_theme_constant_override("margin_top", 40)
+        main.add_theme_constant_override("margin_bottom", 46)
+        column.add_child(main)
 
-        _title_label = Label.new()
-        _title_label.text = "BROKE STRIKE"
-        _title_label.add_theme_font_size_override("font_size", 52)
-        _title_label.add_theme_color_override("font_color", ACCENT)
-        _title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        vbox.add_child(_title_label)
+        var main_box := VBoxContainer.new()
+        main_box.add_theme_constant_override("separation", 26)
+        main.add_child(main_box)
 
-        _subtitle_label = Label.new()
-        _subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        vbox.add_child(_subtitle_label)
+        _build_home_cards(main_box)
 
-        var columns := HBoxContainer.new()
-        columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
-        columns.add_theme_constant_override("separation", 20)
-        vbox.add_child(columns)
+        # Panel de pagina (overlay dentro del area principal).
+        _page_panel = PanelContainer.new()
+        _page_panel.visible = false
+        _page_panel.custom_minimum_size = Vector2(0, 460)
+        _page_panel.add_theme_stylebox_override("panel", _panel_style(CARD_BG))
+        main_box.add_child(_page_panel)
+        var pm := MarginContainer.new()
+        pm.add_theme_constant_override("margin_left", 26)
+        pm.add_theme_constant_override("margin_right", 26)
+        pm.add_theme_constant_override("margin_top", 18)
+        pm.add_theme_constant_override("margin_bottom", 20)
+        _page_panel.add_child(pm)
+        _page_content = VBoxContainer.new()
+        _page_content.add_theme_constant_override("separation", 14)
+        pm.add_child(_page_content)
 
-        var menu := VBoxContainer.new()
-        menu.custom_minimum_size = Vector2(280, 0)
-        menu.size_flags_vertical = Control.SIZE_EXPAND_FILL
-        menu.add_theme_constant_override("separation", 8)
-        columns.add_child(menu)
+        var header := HBoxContainer.new()
+        header.add_theme_constant_override("separation", 16)
+        _page_content.add_child(header)
+        _page_title = Label.new()
+        _page_title.add_theme_color_override("font_color", ACCENT)
+        _font(_page_title, 30)
+        header.add_child(_page_title)
+        var spacer := Control.new()
+        spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        header.add_child(spacer)
+        var back := Button.new()
+        back.text = "BACK"
+        back.custom_minimum_size = Vector2(120, 40)
+        back.pressed.connect(func() -> void: _show_page(""))
+        _style_button(back)
+        header.add_child(back)
 
-        _add_menu_button(menu, "MENU_PLAY_OFFLINE", func() -> void: _show_page("offline"))
-        _add_menu_button(menu, "MENU_JOIN_CODE", func() -> void: _show_page("join"))
-        _add_menu_button(menu, "MENU_CREATE_SERVER", func() -> void: _show_page("create"))
-        _add_menu_button(menu, "MENU_LOCKER", func() -> void: _show_page("locker"))
-        _add_menu_button(menu, "MENU_SETTINGS", func() -> void: _show_page("settings"))
-        _add_menu_button(menu, "MENU_QUIT", func() -> void: get_tree().quit())
-
-        _page_root = PanelContainer.new()
-        _page_root.custom_minimum_size = Vector2(560, 0)
+        _page_root = VBoxContainer.new()
         _page_root.size_flags_vertical = Control.SIZE_EXPAND_FILL
-        _page_root.add_theme_stylebox_override("panel", _panel_style(Color(0.08, 0.09, 0.12, 0.9)))
-        columns.add_child(_page_root)
+        _page_content.add_child(_page_root)
 
+        # Estado inferior.
         _status_label = Label.new()
         _status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        vbox.add_child(_status_label)
+        _status_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+        _status_label.position = Vector2(-260, -46)
+        _status_label.custom_minimum_size = Vector2(520, 0)
+        add_child(_status_label)
 
         var version := Label.new()
-        version.text = "v1.0.0 - Godot 4.8 - GL Compatibility"
-        version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        version.add_theme_color_override("font_color", Color(0.55, 0.58, 0.62))
+        version.text = "v1.1.0 - Godot 4.8 - GL Compatibility"
+        version.add_theme_color_override("font_color", TEXT_DIM)
         version.add_theme_font_size_override("font_size", 12)
-        vbox.add_child(version)
+        version.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+        version.position = Vector2(-300, -40)
+        add_child(version)
 
 
-func _add_menu_button(parent: Node, key: String, action: Callable) -> void:
-        var b := Button.new()
-        b.custom_minimum_size = Vector2(280, 42)
-        b.pressed.connect(action)
-        parent.add_child(b)
-        _buttons[b] = key
+func _build_navbar(parent: Node) -> void:
+        var bar := PanelContainer.new()
+        bar.custom_minimum_size = Vector2(0, 74)
+        bar.add_theme_stylebox_override("panel", _bar_style())
+        parent.add_child(bar)
+        var row := MarginContainer.new()
+        row.add_theme_constant_override("margin_left", 34)
+        row.add_theme_constant_override("margin_right", 34)
+        row.add_theme_constant_override("margin_top", 10)
+        row.add_theme_constant_override("margin_bottom", 10)
+        bar.add_child(row)
+        var h := HBoxContainer.new()
+        h.add_theme_constant_override("separation", 18)
+        row.add_child(h)
+
+        # Logo.
+        var logo := TextureRect.new()
+        logo.texture = load("res://assets/ui/logo_broke_strike.png") if ResourceLoader.exists("res://assets/ui/logo_broke_strike.png") else null
+        logo.custom_minimum_size = Vector2(64, 52)
+        logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        h.add_child(logo)
+
+        var title := Label.new()
+        title.text = "BROKE STRIKE"
+        title.add_theme_color_override("font_color", Color.WHITE)
+        _font(title, 24)
+        h.add_child(title)
+
+        var sp1 := Control.new()
+        sp1.custom_minimum_size = Vector2(28, 0)
+        h.add_child(sp1)
+
+        _add_nav_button(h, "MENU_NAV_PLAY", func() -> void: _show_page("offline"))
+        _add_nav_button(h, "MENU_NAV_SERVERS", func() -> void: _show_page("join"))
+        _add_nav_button(h, "MENU_LOCKER", func() -> void: _show_page("locker"))
+        _add_nav_button(h, "MENU_SETTINGS", func() -> void: _show_page("settings"))
+        _add_nav_button(h, "MENU_QUIT", func() -> void: get_tree().quit())
+
+        var sp2 := Control.new()
+        sp2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        h.add_child(sp2)
+
+        # Accesos rapidos: idioma y modo de pantalla.
+        _lang_button = Button.new()
+        _lang_button.custom_minimum_size = Vector2(132, 38)
+        _lang_button.pressed.connect(func() -> void:
+                var modes := ["auto", "en", "es", "pt"]
+                var idx := modes.find(SettingsManager.locale_mode)
+                SettingsManager.set_locale_mode(modes[(idx + 1) % modes.size()]))
+        _style_button(_lang_button, true)
+        h.add_child(_lang_button)
+
+        _display_button = Button.new()
+        _display_button.custom_minimum_size = Vector2(96, 38)
+        _display_button.pressed.connect(func() -> void:
+                SettingsManager.set_display_mode(
+                                "windowed" if SettingsManager.display_mode == "fullscreen" else "fullscreen"))
+        _style_button(_display_button, true)
+        h.add_child(_display_button)
 
 
-func _panel_style(bg: Color = PANEL_BG) -> StyleBoxFlat:
+func _build_background() -> void:
+        # Diorama 3D con camara lenta (SubViewport liviano).
+        var container := SubViewportContainer.new()
+        container.set_anchors_preset(Control.PRESET_FULL_RECT)
+        container.stretch = true
+        add_child(container)
+        _viewport = SubViewport.new()
+        _viewport.size = Vector2i(1280, 720)
+        _viewport.own_world_3d = true
+        _viewport.handle_input_locally = false
+        container.add_child(_viewport)
+
+        var world := Node3D.new()
+        _viewport.add_child(world)
+        var we := WorldEnvironment.new()
+        var env := Environment.new()
+        env.background_mode = Environment.BG_COLOR
+        env.background_color = Color(0.05, 0.055, 0.07)
+        env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+        env.ambient_light_color = Color(0.35, 0.38, 0.45)
+        env.ambient_light_energy = 0.55
+        env.fog_enabled = true
+        env.fog_light_color = Color(0.09, 0.095, 0.115)
+        env.fog_density = 0.022
+        we.environment = env
+        world.add_child(we)
+
+        var sun := DirectionalLight3D.new()
+        sun.rotation_degrees = Vector3(-38, 32, 0)
+        sun.light_color = Color(1.0, 0.86, 0.62)
+        sun.light_energy = 1.0
+        world.add_child(sun)
+        var rim := OmniLight3D.new()
+        rim.position = Vector3(-8, 6, 6)
+        rim.light_color = Color(0.988, 0.686, 0.09)
+        rim.omni_range = 26.0
+        rim.light_energy = 2.2
+        world.add_child(rim)
+
+        # Piso.
+        var floor_mi := MeshInstance3D.new()
+        var pm := PlaneMesh.new()
+        pm.size = Vector2(90, 90)
+        floor_mi.mesh = pm
+        var fmat := StandardMaterial3D.new()
+        fmat.albedo_color = Color(0.10, 0.10, 0.12)
+        fmat.roughness = 0.95
+        floor_mi.material_override = fmat
+        world.add_child(floor_mi)
+
+        # Props low-poly (CC0) repartidos en el diorama.
+        var props := {
+                "res://assets/models/props/shipping-container-a.glb": Vector3(-9, 0, -4),
+                "res://assets/models/props/shipping-container-b.glb": Vector3(10, 0, -7),
+                "res://assets/models/props/crate-medium.glb": Vector3(-4, 0, 4),
+                "res://assets/models/props/crate-wide.glb": Vector3(6, 0, 5),
+                "res://assets/models/props/building-b.glb": Vector3(14, 0, 10),
+                "res://assets/models/props/building-n.glb": Vector3(-14, 0, 9),
+                "res://assets/models/props/structure-wall.glb": Vector3(0, 0, -12),
+                "res://assets/models/props/water-tower.glb": Vector3(-12, 0, -14),
+        }
+        for path in props:
+                if ResourceLoader.exists(path):
+                        var m: Node3D = load(path).instantiate()
+                        world.add_child(m)
+                        m.position = props[path]
+
+        _orbit_cam = Camera3D.new()
+        world.add_child(_orbit_cam)
+        _orbit_cam.position = Vector3(16, 9, 16)
+        _orbit_cam.fov = 55.0
+        _orbit_cam.current = true
+
+        # Capas de contraste: oscurecer + viñeta para que el texto resalte.
+        var shade := ColorRect.new()
+        shade.color = Color(0.027, 0.027, 0.031, 0.62)
+        shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+        shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        add_child(shade)
+
+        var vignette := TextureRect.new()
+        var gt := GradientTexture2D.new()
+        var grad := Gradient.new()
+        grad.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0.86)])
+        grad.offsets = PackedFloat32Array([0.42, 1.0])
+        gt.gradient = grad
+        gt.fill = GradientTexture2D.FILL_RADIAL
+        gt.fill_from = Vector2(0.5, 0.5)
+        gt.fill_to = Vector2(1.35, 0.5)
+        gt.width = 512
+        gt.height = 512
+        vignette.texture = gt
+        vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+        vignette.stretch_mode = TextureRect.STRETCH_SCALE
+        vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        add_child(vignette)
+
+
+func _build_home_cards(parent: Node) -> void:
+        var grid := GridContainer.new()
+        grid.columns = 2
+        grid.add_theme_constant_override("h_separation", 26)
+        grid.add_theme_constant_override("v_separation", 26)
+        parent.add_child(grid)
+
+        _card_buttons.clear()
+        _add_card(grid, "MENU_PLAY_OFFLINE", "CARD_PLAY_OFFLINE_DESC", func() -> void: _show_page("offline"))
+        _add_card(grid, "MENU_JOIN_CODE", "CARD_JOIN_CODE_DESC", func() -> void: _show_page("join"))
+        _add_card(grid, "MENU_CREATE_SERVER", "CARD_CREATE_DESC", func() -> void: _show_page("create"))
+        _add_card(grid, "MENU_LOCKER", "CARD_LOCKER_DESC", func() -> void: _show_page("locker"))
+
+
+func _add_card(grid: GridContainer, title_key: String, desc_key: String, action: Callable) -> void:
+        var card := Button.new()
+        card.custom_minimum_size = Vector2(420, 148)
+        card.mouse_entered.connect(func() -> void: _on_card_hover(card, true))
+        card.mouse_exited.connect(func() -> void: _on_card_hover(card, false))
+        card.pressed.connect(action)
+        card.add_theme_stylebox_override("panel", _card_style(false))
+        grid.add_child(card)
+
+        # Contenido de la tarjeta (texto encima del Button via hijo).
+        var box := VBoxContainer.new()
+        box.set_anchors_preset(Control.PRESET_FULL_RECT)
+        box.offset_left = 24
+        box.offset_top = 20
+        box.offset_right = -24
+        box.offset_bottom = -20
+        box.add_theme_constant_override("separation", 8)
+        box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        card.add_child(box)
+
+        var arrow := Label.new()
+        arrow.text = ">>"
+        arrow.add_theme_color_override("font_color", ACCENT)
+        _font(arrow, 16)
+        arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        box.add_child(arrow)
+
+        var title := Label.new()
+        title.text = TranslationServer.translate(title_key)
+        title.add_theme_color_override("font_color", Color.WHITE)
+        _font(title, 24)
+        title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        box.add_child(title)
+
+        var desc := Label.new()
+        desc.text = TranslationServer.translate(desc_key)
+        desc.add_theme_color_override("font_color", TEXT_DIM)
+        desc.add_theme_font_size_override("font_size", 13)
+        desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        box.add_child(desc)
+        _nav_cards[card] = [title_key, desc_key, arrow]
+        _card_buttons.append(card)
+
+
+func _on_card_hover(card: Button, hovered: bool) -> void:
+        card.add_theme_stylebox_override("panel", _card_style(hovered))
+        var tw := create_tween()
+        tw.tween_property(card, "scale", Vector2(1.012, 1.012) if hovered else Vector2.ONE, 0.12)
+        card.pivot_offset = card.size / 2.0
+
+
+## ------------------------------------------------------------------ estilos
+func _bar_style() -> StyleBoxFlat:
+        var sb := StyleBoxFlat.new()
+        sb.bg_color = NAV_BG
+        sb.border_width_bottom = 1
+        sb.border_color = BORDER
+        sb.content_margin_left = 8.0
+        sb.content_margin_right = 8.0
+        return sb
+
+
+func _panel_style(bg: Color = CARD_BG) -> StyleBoxFlat:
         var sb := StyleBoxFlat.new()
         sb.bg_color = bg
-        sb.corner_radius_top_left = 10
-        sb.corner_radius_top_right = 10
-        sb.corner_radius_bottom_left = 10
-        sb.corner_radius_bottom_right = 10
-        sb.border_width_left = 2
-        sb.border_width_right = 2
-        sb.border_width_top = 2
-        sb.border_width_bottom = 2
-        sb.border_color = Color(0.25, 0.28, 0.34)
-        sb.content_margin_left = 18.0
-        sb.content_margin_right = 18.0
-        sb.content_margin_top = 14.0
-        sb.content_margin_bottom = 14.0
+        sb.border_width_left = 1
+        sb.border_width_right = 1
+        sb.border_width_top = 1
+        sb.border_width_bottom = 1
+        sb.border_color = BORDER
+        sb.corner_radius_top_left = 4
+        sb.corner_radius_top_right = 4
+        sb.corner_radius_bottom_left = 4
+        sb.corner_radius_bottom_right = 4
+        sb.content_margin_left = 10.0
+        sb.content_margin_right = 10.0
+        sb.content_margin_top = 10.0
+        sb.content_margin_bottom = 10.0
         return sb
+
+
+func _card_style(hovered: bool) -> StyleBoxFlat:
+        var sb := _panel_style(CARD_BG_HOVER if hovered else CARD_BG)
+        sb.border_color = BORDER_HOVER if hovered else BORDER
+        sb.content_margin_left = 16.0
+        sb.content_margin_right = 16.0
+        sb.content_margin_top = 12.0
+        sb.content_margin_bottom = 12.0
+        return sb
+
+
+func _style_button(b: Button, subtle: bool = false) -> void:
+        var normal := StyleBoxFlat.new()
+        normal.bg_color = Color(0.10, 0.10, 0.115) if subtle else Color(0, 0, 0, 0)
+        normal.border_width_bottom = 2
+        normal.border_color = ACCENT if subtle else Color(0, 0, 0, 0)
+        normal.content_margin_left = 14.0
+        normal.content_margin_right = 14.0
+        normal.content_margin_top = 6.0
+        normal.content_margin_bottom = 6.0
+        var hover := normal.duplicate()
+        hover.bg_color = Color(0.14, 0.14, 0.16)
+        hover.border_color = ACCENT
+        b.add_theme_stylebox_override("normal", normal)
+        b.add_theme_stylebox_override("hover", hover)
+        b.add_theme_stylebox_override("pressed", hover)
+        b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+        b.add_theme_color_override("font_color", Color.WHITE)
+        b.add_theme_color_override("font_hover_color", ACCENT)
+        b.add_theme_color_override("font_pressed_color", ACCENT)
+        if _heading_font != null:
+                b.add_theme_font_override("font", _heading_font)
+        b.add_theme_font_size_override("font_size", 14)
+
+
+func _style_field_button(b: Button) -> void:
+        b.custom_minimum_size = Vector2(0, 44)
+        _style_button(b)
 
 
 ## ------------------------------------------------------------------ paginas
@@ -141,10 +451,14 @@ func _show_page(page: String) -> void:
         for c in _page_root.get_children():
                 c.queue_free()
         if page == "":
+                _page_panel.visible = false
                 return
-        var scroll := ScrollContainer.new()
-        scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-        _page_root.add_child(scroll)
+        _page_panel.visible = true
+        var titles := {
+                "offline": "OFFLINE_TITLE", "join": "JOIN_TITLE", "create": "CREATE_TITLE",
+                "locker": "LOCKER_TITLE", "settings": "SET_TITLE",
+        }
+        _page_title.text = TranslationServer.translate(str(titles.get(page, "")))
         var inner: Control = null
         match page:
                 "offline":
@@ -158,14 +472,19 @@ func _show_page(page: String) -> void:
                 "settings":
                         inner = _page_settings()
         if inner != null:
+                _page_root.add_child(inner)
+                var scroll := ScrollContainer.new()
+                scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+                scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
                 scroll.add_child(inner)
+                _page_root.add_child(scroll)
 
 
-func _page_title(text_key: String) -> Label:
+func _page_title_label(text_key: String) -> Label:
         var l := Label.new()
         l.text = TranslationServer.translate(text_key)
-        l.add_theme_font_size_override("font_size", 24)
         l.add_theme_color_override("font_color", ACCENT)
+        _font(l, 22)
         return l
 
 
@@ -175,6 +494,8 @@ func _field_row(label_key: String, control: Control) -> HBoxContainer:
         var l := Label.new()
         l.text = TranslationServer.translate(label_key)
         l.custom_minimum_size = Vector2(190, 0)
+        l.add_theme_color_override("font_color", Color.WHITE)
+        l.add_theme_font_size_override("font_size", 14)
         row.add_child(l)
         control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         row.add_child(control)
@@ -201,8 +522,7 @@ func _difficulty_option() -> OptionButton:
 func _page_offline() -> Control:
         var vbox := VBoxContainer.new()
         vbox.add_theme_constant_override("separation", 12)
-        vbox.custom_minimum_size = Vector2(520, 0)
-        vbox.add_child(_page_title("OFFLINE_TITLE"))
+        vbox.custom_minimum_size = Vector2(620, 0)
 
         var map_ob := _map_option()
         vbox.add_child(_field_row("COMMON_MAP", map_ob))
@@ -215,8 +535,8 @@ func _page_offline() -> Control:
         vbox.add_child(_field_row("COMMON_BOTS_PER_TEAM", bots))
 
         var start := Button.new()
-        start.custom_minimum_size = Vector2(0, 44)
         start.text = TranslationServer.translate("OFFLINE_START")
+        _style_field_button(start)
         start.pressed.connect(func() -> void:
                 var err := NetworkManager.start_offline(MapRegistry.map_ids()[map_ob.selected], Utils.DIFFICULTIES[diff_ob.selected], int(bots.value))
                 if err != "":
@@ -230,8 +550,7 @@ func _page_offline() -> Control:
 func _page_join() -> Control:
         var vbox := VBoxContainer.new()
         vbox.add_theme_constant_override("separation", 12)
-        vbox.custom_minimum_size = Vector2(520, 0)
-        vbox.add_child(_page_title("JOIN_TITLE"))
+        vbox.custom_minimum_size = Vector2(620, 0)
 
         var code := LineEdit.new()
         code.placeholder_text = "BRK-4821"
@@ -268,13 +587,13 @@ func _page_join() -> Control:
         var hint := Label.new()
         hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         hint.add_theme_font_size_override("font_size", 12)
-        hint.add_theme_color_override("font_color", Color(0.6, 0.64, 0.7))
+        hint.add_theme_color_override("font_color", TEXT_DIM)
         hint.text = TranslationServer.translate("JOIN_HINT")
         vbox.add_child(hint)
 
         var connect_btn := Button.new()
-        connect_btn.custom_minimum_size = Vector2(0, 44)
         connect_btn.text = TranslationServer.translate("COMMON_CONNECT")
+        _style_field_button(connect_btn)
         connect_btn.pressed.connect(func() -> void:
                 connect_btn.disabled = true
                 _status_label.text = TranslationServer.translate("JOIN_STATUS_CONNECTING")
@@ -290,6 +609,7 @@ func _page_join() -> Control:
 
         var direct_btn := Button.new()
         direct_btn.text = TranslationServer.translate("JOIN_DIRECT_BTN")
+        _style_field_button(direct_btn)
         direct_btn.pressed.connect(func() -> void:
                 var err := NetworkManager.join_direct(ip.text.strip_edges(), int(port.value), pw.text)
                 if err != "":
@@ -303,8 +623,7 @@ func _page_join() -> Control:
 func _page_create() -> Control:
         var vbox := VBoxContainer.new()
         vbox.add_theme_constant_override("separation", 12)
-        vbox.custom_minimum_size = Vector2(520, 0)
-        vbox.add_child(_page_title("CREATE_TITLE"))
+        vbox.custom_minimum_size = Vector2(620, 0)
 
         var name_edit := LineEdit.new()
         name_edit.text = TranslationServer.translate("CREATE_DEFAULT_NAME")
@@ -347,8 +666,8 @@ func _page_create() -> Control:
         vbox.add_child(_field_row("COMMON_PORT", port))
 
         var start := Button.new()
-        start.custom_minimum_size = Vector2(0, 44)
         start.text = TranslationServer.translate("CREATE_START")
+        _style_field_button(start)
         start.pressed.connect(func() -> void:
                 var sel := maxi(mode_ob.selected, 0)
                 var cfg := {
@@ -374,11 +693,11 @@ func _page_create() -> Control:
 ## ------------------------------------------------------------- Locker / Store
 func _page_locker() -> Control:
         var vbox := VBoxContainer.new()
-        vbox.custom_minimum_size = Vector2(520, 400)
+        vbox.custom_minimum_size = Vector2(620, 380)
         vbox.add_theme_constant_override("separation", 10)
-        vbox.add_child(_page_title("LOCKER_TITLE"))
 
         _locker_coins = Label.new()
+        _locker_coins.add_theme_color_override("font_color", ACCENT)
         vbox.add_child(_locker_coins)
 
         var tabs := TabContainer.new()
@@ -405,7 +724,7 @@ func _fill_locker_tab(grid: GridContainer, category: String) -> void:
         for item in StoreManager.get_catalog(category):
                 var card := PanelContainer.new()
                 card.custom_minimum_size = Vector2(240, 92)
-                card.add_theme_stylebox_override("panel", _panel_style(Color(0.09, 0.1, 0.13, 0.95)))
+                card.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.06, 0.07, 0.95)))
                 var row := HBoxContainer.new()
                 row.add_theme_constant_override("separation", 10)
                 card.add_child(row)
@@ -417,11 +736,13 @@ func _fill_locker_tab(grid: GridContainer, category: String) -> void:
                 var name_l := Label.new()
                 name_l.text = TranslationServer.translate(str(item["key"]))
                 name_l.add_theme_font_size_override("font_size", 14)
+                name_l.add_theme_color_override("font_color", Color.WHITE)
                 info.add_child(name_l)
                 var price_l := Label.new()
                 var owned := StoreManager.is_owned(str(item["id"]))
                 price_l.add_theme_font_size_override("font_size", 12)
                 price_l.text = TranslationServer.translate("LOCKER_FREE") if int(item["price"]) <= 0 else "%d CC" % int(item["price"])
+                price_l.add_theme_color_override("font_color", ACCENT if int(item["price"]) > 0 else TEXT_DIM)
                 info.add_child(price_l)
                 var btn := Button.new()
                 if bool(item.get("data", {}).get("plugin", "")) and PluginManager.is_enabled(str(item["data"]["plugin"])):
@@ -444,6 +765,7 @@ func _fill_locker_tab(grid: GridContainer, category: String) -> void:
                                 _show_page("locker")
                                 _refresh_texts()
                         )
+                _style_button(btn, true)
                 info.add_child(btn)
                 grid.add_child(card)
 
@@ -470,8 +792,7 @@ func _locker_swatch(item: Dictionary) -> ColorRect:
 func _page_settings() -> Control:
         var vbox := VBoxContainer.new()
         vbox.add_theme_constant_override("separation", 10)
-        vbox.custom_minimum_size = Vector2(520, 0)
-        vbox.add_child(_page_title("SET_TITLE"))
+        vbox.custom_minimum_size = Vector2(620, 0)
 
         var lang_ob := OptionButton.new()
         lang_ob.add_item(TranslationServer.translate("LANG_AUTO"))
@@ -486,6 +807,16 @@ func _page_settings() -> Control:
                 _refresh_texts()
         )
         vbox.add_child(_field_row("SET_LANGUAGE", lang_ob))
+
+        # Display Mode: Fullscreen / Windowed (1280x720), aplicado en caliente.
+        var dm_ob := OptionButton.new()
+        dm_ob.add_item(TranslationServer.translate("DISPLAY_FULLSCREEN"))
+        dm_ob.add_item(TranslationServer.translate("DISPLAY_WINDOWED"))
+        dm_ob.select(0 if SettingsManager.display_mode == "fullscreen" else 1)
+        dm_ob.item_selected.connect(func(idx: int) -> void:
+                SettingsManager.set_display_mode("fullscreen" if idx == 0 else "windowed")
+        )
+        vbox.add_child(_field_row("SET_DISPLAY_MODE", dm_ob))
 
         var sens := HSlider.new()
         sens.min_value = 0.1
@@ -518,11 +849,6 @@ func _page_settings() -> Control:
         low_g.toggled.connect(func(v: bool) -> void: SettingsManager.set_low_graphics(v))
         vbox.add_child(_field_row("SET_LOW_GRAPHICS", low_g))
 
-        var fs := CheckButton.new()
-        fs.button_pressed = SettingsManager.fullscreen
-        fs.toggled.connect(func(v: bool) -> void: SettingsManager.set_fullscreen(v))
-        vbox.add_child(_field_row("SET_FULLSCREEN", fs))
-
         var name_edit := LineEdit.new()
         name_edit.text = SettingsManager.player_name
         name_edit.max_length = 16
@@ -537,12 +863,13 @@ func _page_settings() -> Control:
         var sounds_hint := Label.new()
         sounds_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         sounds_hint.add_theme_font_size_override("font_size", 12)
-        sounds_hint.add_theme_color_override("font_color", Color(0.6, 0.64, 0.7))
+        sounds_hint.add_theme_color_override("font_color", TEXT_DIM)
         sounds_hint.text = TranslationServer.translate("SET_SOUNDS_HINT")
         vbox.add_child(sounds_hint)
 
         var save := Button.new()
         save.text = TranslationServer.translate("COMMON_SAVE")
+        _style_field_button(save)
         save.pressed.connect(func() -> void:
                 SettingsManager.player_name = name_edit.text
                 SettingsManager.admin_token = token.text
@@ -556,14 +883,39 @@ func _page_settings() -> Control:
 
 ## ------------------------------------------------------------------ textos
 func _refresh_texts() -> void:
-        for b in _buttons.keys():
-                b.text = TranslationServer.translate(str(_buttons[b]))
-        _title_label.text = "BROKE STRIKE"
-        _subtitle_label.text = TranslationServer.translate("MENU_TAGLINE")
+        for b in _nav_buttons.keys():
+                b.text = TranslationServer.translate(str(_nav_buttons[b]))
+        for card in _nav_cards.keys():
+                var parts: Array = _nav_cards[card]
+                for child in card.get_children():
+                        pass  # los labels se refrescan abajo via hijos guardados
+                if card.get_child_count() > 0:
+                        var box: Control = card.get_child(0)
+                        if box.get_child_count() >= 2:
+                                var title: Label = box.get_child(1)
+                                title.text = TranslationServer.translate(str(parts[0]))
+                                var desc: Label = box.get_child(2)
+                                desc.text = TranslationServer.translate(str(parts[1]))
+        if _lang_button != null:
+                _lang_button.text = TranslationServer.translate("LANG_AUTO") + " / " + SettingsManager.current_language().to_upper()
+        if _display_button != null:
+                _display_button.text = "FS" if SettingsManager.display_mode == "fullscreen" else "WIN"
+        if _page_title != null and _current_page != "":
+                var titles := {"offline": "OFFLINE_TITLE", "join": "JOIN_TITLE", "create": "CREATE_TITLE", "locker": "LOCKER_TITLE", "settings": "SET_TITLE"}
+                if titles.has(_current_page):
+                        _page_title.text = TranslationServer.translate(str(titles[_current_page]))
+                _show_page(_current_page)
         if _locker_coins != null and _current_page == "locker":
                 _locker_coins.text = TranslationServer.translate("LOCKER_COINS") + ": %d" % StoreManager.coins
-        if _current_page != "":
-                _show_page(_current_page)
+
+
+func _add_nav_button(parent: Node, key: String, action: Callable) -> void:
+        var b := Button.new()
+        b.custom_minimum_size = Vector2(0, 38)
+        b.pressed.connect(action)
+        _style_button(b)
+        parent.add_child(b)
+        _nav_buttons[b] = key
 
 
 func _on_settings_changed() -> void:
@@ -584,3 +936,12 @@ func _on_connection_state(state: String) -> void:
                 _status_label.text = TranslationServer.translate(str(keys[state]))
                 if state == "connected" or state == "hosting":
                         _status_label.add_theme_color_override("font_color", Color(0.4, 0.9, 0.5))
+
+
+func _process(delta: float) -> void:
+        # Órbita lenta del diorama de fondo.
+        if _orbit_cam != null:
+                _orbit += delta * 0.045
+                var r := 19.0
+                _orbit_cam.position = Vector3(sin(_orbit) * r, 8.5, cos(_orbit) * r)
+                _orbit_cam.look_at(Vector3(0, 1.6, 0))

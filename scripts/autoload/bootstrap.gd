@@ -69,6 +69,34 @@ func _run_autotest() -> void:
         var r := await ServerResolver.resolve("BRK-4821")
         _check(failures, "resolver_mock", bool(r.get("ok", false)))
 
+        # --- sistemas v1.1 (assets, carga, loot, espectador, display) ---
+        _check(failures, "pantalla_carga", load("res://scenes/ui/loading_screen.tscn") != null)
+        _check(failures, "logo", ResourceLoader.exists("res://assets/ui/logo_broke_strike.png"))
+        _check(failures, "display_mode_default", SettingsManager.display_mode == "fullscreen")
+        _check(failures, "modelos_personaje", ResourceLoader.exists("res://assets/models/characters/character_male.glb") and ResourceLoader.exists("res://assets/models/characters/character_female.glb"))
+        _check(failures, "modelos_armas", ResourceLoader.exists("res://assets/models/weapons/weapon_rifle.glb") and ResourceLoader.exists("res://assets/models/weapons/c4_pack.glb"))
+        var cm: Node = load("res://scripts/gameplay/character_model.gd").new()
+        cm.build("male", "default", Utils.TEAM_CT)
+        var ap: AnimationPlayer = cm.anim_player
+        _check(failures, "personaje_animado", ap != null and ap.has_animation("walk") and ap.has_animation("die") and ap.has_animation("holding-both-shoot"))
+        if ap != null:
+                var die_anim := ap.get_animation("die")
+                _check(failures, "anim_muerte_valida", die_anim != null and die_anim.length >= 0.3)
+        cm.free()
+        _check(failures, "loot_script", load("res://scripts/gameplay/loot_pickup.gd") != null)
+        _check(failures, "corpse_script", load("res://scripts/gameplay/corpse.gd") != null)
+        var mm_script: Script = load("res://scripts/match/match_manager.gd")
+        var mm_probe: Node = mm_script.new()
+        _check(failures, "loot_y_corpses_en_match", FileAccess.file_exists("res://scripts/match/match_manager.gd") and mm_probe.has_method("rpc_loot_taken") and mm_probe.has_method("_spawn_corpse"))
+        mm_probe.free()
+        var bscene: PackedScene = load("res://scenes/weapons/bullet.tscn")
+        var binst: Node = bscene.instantiate()
+        _check(failures, "bala_trazadora", binst.get_node_or_null("Streak") != null and binst.get_node_or_null("Trail") != null)
+        binst.free()
+        _check(failures, "props_mapa", ResourceLoader.exists("res://assets/models/props/shipping-container-a.glb"))
+        _check(failures, "font_menu", ResourceLoader.exists("res://assets/ui/fonts_archivo_black.ttf"))
+        _check(failures, "traducciones_nuevas", TranslationServer.translate("SET_DISPLAY_MODE") != "SET_DISPLAY_MODE" and TranslationServer.translate("LOADING_ASSETS") != "LOADING_ASSETS")
+
         var err := NetworkManager.start_offline("de_warehouse", "medium", 2)
         _check(failures, "offline_start", err == "")
         await get_tree().create_timer(5.0).timeout

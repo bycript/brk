@@ -32,6 +32,21 @@ func setup_planted(_site: String) -> void:
 
 func _ready() -> void:
 	_pickup.body_entered.connect(_on_pickup)
+	_build_pack_model()
+
+
+## Cuerpo del paquete: modelo GLB low-poly (Kenney CC0) con fallback a caja.
+func _build_pack_model() -> void:
+	var path := "res://assets/models/weapons/c4_pack.glb"
+	if ResourceLoader.exists(path):
+		var packed: PackedScene = load(path)
+		if packed != null:
+			var inst: Node3D = packed.instantiate()
+			inst.scale = Vector3.ONE * 0.55
+			add_child(inst)
+			var body := get_node_or_null("Body") as MeshInstance3D
+			if body != null:
+				body.visible = false
 
 
 func _process(delta: float) -> void:

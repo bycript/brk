@@ -9,6 +9,7 @@
 - Red: ENet multijugador con **"Server Code"** (sin compartir IP publica) + modo mock local
 - Offline: partida contra bots con dificultad Easy / Medium / Hard
 - CI: build automatico de `BrokeStrike.exe` (embed_pck) y **Linux Dedicated Server** headless
+- v1.1: modelos 3D animados (Kenney CC0), trazadoras visibles, cadaveres + loot, espectador de equipo, pantalla de carga, menu rediseñado y modo Fullscreen/Windowed
 
 ---
 
@@ -52,8 +53,22 @@ El juego detecta el idioma del sistema (`auto`): si es espanol o portugues lo ap
 | Scoreboard | `Tab` (mantener) |
 | Panel de admin | `F6` |
 | Menu de pausa | `Esc` |
+| **Espectador: cambiar companero** | `Q` / `E` o Click izquierdo / derecho |
+| **Loot: recoger arma** | Pisar el loot (auto si el slot esta libre) |
+| **Loot: intercambiar arma** | `E` cerca del loot |
 
 El C4 se planta manteniendo `E` dentro de una zona de bomba (sitios A/B) siendo Terrorista; los CT lo desactivan manteniendo `E` cerca de la bomba plantada.
+
+### Espectador y loot (v1.1)
+
+- Al morir con la ronda activa pasas automaticamente a **camara espectador en tercera persona** que solo sigue a **companeros vivos de tu equipo** (nunca rivales). Cambias de companero con `Q`/`E` o clicks del mouse; el HUD muestra el nombre, HP y arma del companero espectado. Si no queda ninguno vivo, la camara queda libre en tu punto de muerte.
+- Al morir, el cuerpo deja un **cadaver visible** (animacion de muerte, sin colision) que permanece hasta el reinicio de la ronda (en deathmatch se limpia solo).
+- El muerto **suelta su loot**: rifle, pistola, granadas y el C4 si lo llevaba. Los vivos lo recogen **pisandolo** si tienen el slot libre, o con `E` para **intercambiar** el arma actual. La recogida la valida el servidor con autoridad.
+
+### Pantalla y carga (v1.1)
+
+- El juego inicia en **pantalla completa**. En **Settings > Display mode** (o el boton FS/WIN de la barra del menu) podes cambiar a **Windowed (1280x720)** en caliente; se guarda en `user://settings.cfg`.
+- Al abrir el juego hay una **pantalla de carga** con el logo y precarga en segundo plano de los recursos (menu, mapas, modelos) antes de mostrar el menu principal.
 
 ## 5. Play Offline (vs Bots)
 
@@ -163,16 +178,24 @@ brk/
     autoload/                   # Settings, GameEvents, SoundPlayer, ServerResolver,
                                 # NetworkManager, AdminManager, Store, Plugins, Bootstrap
     core/utils.gd               # raycasts, humo, constantes de equipos/estados
-    gameplay/                   # WeaponDB (balistica), Skins (materiales por skin_id)
+    gameplay/                   # WeaponDB (balistica), Skins (materiales por skin_id),
+                                # character_model.gd (GLB riggeado + animaciones),
+                                # loot_pickup.gd, corpse.gd
     player/player.gd            # movimiento CS, armas, granadas, C4, sync red
     weapons/                    # weapon.gd, bullet.gd (bullet drop), grenade.gd,
                                 # smoke_zone.gd, c4.gd
     bots/bot_controller.gd      # IA Easy/Medium/Hard sobre waypoints
     match/                      # match_manager.gd (rondas/C4/scores), map_base.gd, map_registry.gd
-    ui/                         # main_menu.gd, hud.gd, admin_panel.gd
+    ui/                         # main_menu.gd (estilo Rockstar), hud.gd, admin_panel.gd,
+                                # loading_screen.gd (precarga threaded)
   scenes/                       # player, weapons, maps (CSG), ui
-  assets/audio/                 # WAVs procedurales (tools/gen_sounds.py)
+  assets/
+    audio/                      # WAVs procedurales (tools/gen_sounds.py)
+    models/                     # GLB low-poly CC0 de Kenney (personajes, armas, props)
+    ui/                         # logo + fuente Archivo Black (OFL)
+  assets/CREDITS.md             # fuentes y licencias de cada asset
   tools/gen_sounds.py
+  tools/screenshot.gd           # captura de pantalla para verificacion local
 ```
 
 Puntos de diseño:
@@ -197,10 +220,14 @@ El workflow ejecuta `--import`, `+autotest` y exporta ambos targets en cada push
 ## 14. Simplificaciones conocidas / roadmap
 
 - El dano de clientes al servidor es "confiado" (modelo tipico de shooters cooperativos); para competitivo serio habra validacion server-side de trayectorias.
-- Los modelos son primitivas low-poly (estetica limpia intencional); el pipeline de skins ya esta listo para GLB reales.
+- Personajes y armas son GLB low-poly CC0 (Kenney) con animaciones; los props decoran los mapas. El pipeline de skins aplica paletas por equipo sobre los materiales.
 - `mix` y `capture_the_flag` estan como plugins licenciables con UI, pendientes de reglas de juego propias.
 - Roadmap: backend relay real + pagos en store, GodotSteam (lobby y overlay), bans por IP/cuenta via relay, ranked 5v5.
 
-## 15. Licencia
+## 15. Assets y creditos
+
+Todos los modelos 3D provienen de packs **CC0** de Kenney (Mini Characters, Blaster Kit, Factory Kit, City Kit Industrial) y la tipografia es **Archivo Black** (OFL 1.1). Fuente, licencias y notas de integracion: [assets/CREDITS.md](assets/CREDITS.md).
+
+## 16. Licencia
 
 Uso interno de bycript. Todos los derechos reservados hasta definicion final.

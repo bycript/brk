@@ -49,7 +49,7 @@ JOIN_ERR_CONNECT,Connection failed: server unreachable or full,Conexion fallida:
 JOIN_ERR_EMPTY,Enter a server code,Ingresa un codigo de servidor,Digite um codigo de servidor
 JOIN_ERR_PORT,Could not open the port (already in use?),No se pudo abrir el puerto (ya en uso?),Nao foi possivel abrir a porta (em uso?)
 JOIN_ERR_RESOLVE,Could not resolve the server code,No se pudo resolver el codigo del servidor,Nao foi possivel resolver o codigo do servidor
-JOIN_HINT,Accepts BRK-XXXX codes (mock: resolves to 127.0.0.1) or direct LAN IPs like 192.168.1.5:7777. In production the code resolves through a relay endpoint: your public IP is never shared.,Acepta codigos BRK-XXXX (mock: resuelve a 127.0.0.1) o IPs de LAN como 192.168.1.5:7777. En produccion el codigo resuelve via relay: tu IP publica nunca se comparte.,Aceita codigos BRK-XXXX (mock: resolve para 127.0.0.1) ou IPs de LAN como 192.168.1.5:7777. Em producao o codigo resolve via relay: seu IP publico nunca e compartilhado.
+JOIN_HINT,"Accepts BRK-XXXX codes (mock: resolves to 127.0.0.1) or direct LAN IPs like 192.168.1.5:7777. In production the code resolves through a relay endpoint: your public IP is never shared.","Acepta codigos BRK-XXXX (mock: resuelve a 127.0.0.1) o IPs de LAN como 192.168.1.5:7777. En produccion el codigo resuelve via relay: tu IP publica nunca se comparte.","Aceita codigos BRK-XXXX (mock: resolve para 127.0.0.1) ou IPs de LAN como 192.168.1.5:7777. Em producao o codigo resolve via relay: seu IP publico nunca e compartilhado."
 JOIN_STATUS_CONNECTING,Connecting...,Conectando...,Conectando...
 JOIN_STATUS_IDLE,Ready,Listo,Pronto
 JOIN_STATUS_RESOLVING,Resolving server code...,Resolviendo codigo del servidor...,Resolvendo codigo do servidor...
@@ -133,3 +133,21 @@ WPN_KNIFE,Knife,Cuchillo,Faca
 WPN_PISTOL,Pistol,Pistola,Pistola
 WPN_RIFLE,Rifle,Rifle,Rifle
 WPN_SMOKE,Smoke Grenade,Granada de humo,Granada de fumaca
+CARD_CREATE_DESC,"Spin up your own server: map, mode, bots and admin token.","Crea tu propio servidor: mapa, modo, bots y token admin.","Crie seu proprio servidor: mapa, modo, bots e token admin."
+CARD_JOIN_CODE_DESC,"Enter a BRK-XXXX code or LAN IP. Your public IP stays private.","Ingresa un codigo BRK-XXXX o IP de LAN. Tu IP publica queda privada.","Digite um codigo BRK-XXXX ou IP de LAN. Seu IP publico fica privado."
+CARD_LOCKER_DESC,"Characters, weapon skins, backpacks and server plugins.","Personajes, skins de armas, mochilas y plugins de servidor.","Personagens, skins de armas, mochilas e plugins de servidor."
+CARD_PLAY_OFFLINE_DESC,Quick match vs bots with Easy / Medium / Hard difficulty.,Partida rapida vs bots con dificultad Easy / Medium / Hard.,Partida rapida vs bots com dificuldade Easy / Medium / Hard.
+DIFF_EASY,Easy,Facil,Facil
+DIFF_HARD,Hard,Dificil,Dificil
+DIFF_MEDIUM,Medium,Medio,Medio
+DISPLAY_FULLSCREEN,Fullscreen,Pantalla completa,Tela cheia
+DISPLAY_WINDOWED,Windowed (1280x720),Ventana (1280x720),Janela (1280x720)
+LOADING_ASSETS,Loading assets...,Cargando recursos...,Carregando recursos...
+LOADING_READY,Ready,Listo,Pronto
+LOOT_HINT_SWAP,Press E to swap weapon,Presiona E para intercambiar arma,Pressione E para trocar arma
+MENU_NAV_SERVERS,Servers,Servidores,Servidores
+SET_DISPLAY_MODE,Display mode,Modo de pantalla,Modo de tela
+SPECTATE_HINT,Q / E or mouse buttons: switch teammate,Q / E o clicks del mouse: cambiar companero,Q / E ou cliques do mouse: trocar companheiro
+SPECTATE_NO_MATES,No living teammates,No quedan companeros vivos,Nao restam companheiros vivos
+SPECTATING,SPECTATING,ESPECTANDO,ESPECTANDO
+MENU_NAV_PLAY,Play,Jugar,Jogar

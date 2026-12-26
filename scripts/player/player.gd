@@ -1,15 +1,20 @@
 ## Player (CharacterBody3D): cuerpo del jugador humano o bot.
-##  - Movimiento FPS tactico estilo CS 1.6: correr / caminar / agacharse /
-##    saltar con air-control, colisiones precisas.
-##  - Armas (rifle / pistola / cuchillo) con retroceso y dispersion.
-##  - Granadas HE / Flash / Smoke y el sistema de C4 (llevar, tirar G,
-##    plantar E en zona, desactivar E).
+##  - Movimiento FPS tactico estilo CS 1.6: correr / caminar / agacharse con
+##    chequeo de techo para levantarse / saltar con air-control y conservacion
+##    de momentum en el aire.
+##  - Armas (rifle / pistola / cuchillo) con retroceso, dispersion y recarga
+##    animada (viewmodel + personaje tercera persona, disparo bloqueado).
+##  - Modelo tercera persona animado (idle/walk/sprint/jump/fall/crouch/shoot/
+##    reload/die) sincronizado para otros jugadores y bots.
+##  - Al morir: cadaver visible + suelta loot (armas/granadas/C4) y el jugador
+##    local pasa a camara espectador restringida a companeros de equipo.
 ##  - Sincronizacion de red: el peer con autoridad envia su estado a 20 Hz;
 ##    los peers remotos interpolan.
 extends CharacterBody3D
 
 const BULLET_SCENE := preload("res://scenes/weapons/bullet.tscn")
 const GRENADE_SCENE := preload("res://scenes/weapons/grenade.tscn")
+const CHARACTER_MODEL := preload("res://scripts/gameplay/character_model.gd")
 
 const RUN_SPEED := 5.2
 const WALK_SPEED := 2.7
@@ -17,12 +22,14 @@ const CROUCH_SPEED := 1.5
 const JUMP_VELOCITY := 4.8
 const GRAVITY := 14.0
 const ACCEL_GROUND := 12.0
-const ACCEL_AIR := 2.6
+const ACCEL_AIR := 3.5
 const STATE_RATE := 0.05          # 20 Hz
 const PLANT_TIME := 3.2
 const DEFUSE_TIME := 10.0
 const EYE_STAND := 1.55
 const EYE_CROUCH := 1.05
+const HEIGHT_STAND := 1.75
+const HEIGHT_CROUCH := 1.25
 
 # ---------------------------------------------------------------- identidad
 var net_id := 0
@@ -43,6 +50,8 @@ var alive := true
 var health := 100.0
 var armor := 100.0
 var has_c4 := false
+var has_rifle := true
+var has_pistol := true
 var grenades := {Utils.GRENADE_HE: 1, Utils.GRENADE_FLASH: 2, Utils.GRENADE_SMOKE: 1}
 var throw_cooldown := 0.0
 
@@ -62,6 +71,11 @@ var weapon_nodes := {}
 var current_slot := 1
 var current_weapon: Node3D = null
 
+# ---------------------------------------------------------------- espectador
+var spectating := false
+var _spectate_target: Node = null
+var _spectate_free := false
+
 # ---------------------------------------------------------------- red/interp
 var _net_pos := Vector3.ZERO
 var _net_yaw := 0.0
@@ -73,6 +87,9 @@ var _plant_progress := 0.0
 var _defuse_progress := 0.0
 var _step_accum := 0.0
 var _model_built := false
+var _vis_speed := 0.0
+var _last_vis_pos := Vector3.ZERO
+var _loot_hint_key := ""
 
 @onready var _collision := $Collision
 @onready var _head := $Head
@@ -81,11 +98,17 @@ var _model_built := false
 @onready var _model := $Model
 @onready var _sensor := $SiteSensor
 
+var _model_anim: Node = null
+var _stand_check: ShapeCast3D = null
+var _loot_sensor: Area3D = null
+
 
 func _ready() -> void:
         # Shape propio por instancia (para agacharse sin tocar el recurso global).
         _collision.shape = _collision.shape.duplicate()
         _build_hitboxes()
+        _build_stand_check()
+        _build_loot_sensor()
         _build_model()
         _setup_weapons()
         if is_local:
@@ -127,6 +150,7 @@ func _physics_process(delta: float) -> void:
         if _is_authority():
                 if is_local and alive:
                         _read_input()
+                        _handle_loot_detection(delta)
                 elif is_bot:
                         pass  # bot_controller escribe los campos in_* y look_*
                 _handle_movement(delta)
@@ -140,7 +164,10 @@ func _physics_process(delta: float) -> void:
                         _send_state()
         else:
                 _interpolate_state(delta)
-        _update_remote_visuals()
+        _update_remote_visuals(delta)
+        _update_animation(delta)
+        if is_local and not alive:
+                _update_spectator(delta)
 
 
 ## ------------------------------------------------------------------ input local
@@ -184,9 +211,10 @@ func _input_locked() -> bool:
 
 ## ------------------------------------------------------------------ movimiento
 func _handle_movement(delta: float) -> void:
-        var crouching := in_crouch and alive and is_on_floor()
+        # Agachado permitido tambien en el aire (estilo CS).
+        var crouching := in_crouch and alive
         var speed := RUN_SPEED
-        if crouching:
+        if crouching and is_on_floor():
                 speed = CROUCH_SPEED
         elif in_walk:
                 speed = WALK_SPEED
@@ -202,6 +230,8 @@ func _handle_movement(delta: float) -> void:
                 if in_jump and alive:
                         velocity.y = JUMP_VELOCITY
                         in_jump = false
+                        if _model_anim != null:
+                                _model_anim.trigger_action("jump_start")
                 elif in_jump:
                         in_jump = false
                 var target := wish * speed
@@ -209,22 +239,60 @@ func _handle_movement(delta: float) -> void:
                 velocity.z = lerpf(velocity.z, target.z, minf(1.0, ACCEL_GROUND * delta))
         else:
                 velocity.y -= GRAVITY * delta
-                # Air-control estilo CS: conserva velocidad y permite correccion lateral.
-                var target_air := wish * speed
-                velocity.x = lerpf(velocity.x, target_air.x, minf(1.0, ACCEL_AIR * delta))
-                velocity.z = lerpf(velocity.z, target_air.z, minf(1.0, ACCEL_AIR * delta))
+                if wish.length_squared() > 0.01:
+                        # Air-control estilo CS: correccion lateral sin perder momentum.
+                        velocity.x = lerpf(velocity.x, wish.x * speed, minf(1.0, ACCEL_AIR * delta))
+                        velocity.z = lerpf(velocity.z, wish.z * speed, minf(1.0, ACCEL_AIR * delta))
+                # Sin input en el aire se conserva el momentum (no se frena).
 
         move_and_slide()
-        _update_crouch(crouching)
+        _update_crouch(crouching, delta)
 
 
-func _update_crouch(crouching: bool) -> void:
+func _update_crouch(crouching: bool, delta: float) -> void:
         var shape: CapsuleShape3D = _collision.shape
-        var target_h := 1.25 if crouching else 1.75
+        var target_h := HEIGHT_CROUCH if crouching else HEIGHT_STAND
         var target_eye := EYE_CROUCH if crouching else EYE_STAND
-        shape.height = lerpf(shape.height, target_h, 0.35)
+        # Chequeo de techo: si no hay lugar libre no se puede levantar.
+        if crouching == false and shape.height < HEIGHT_STAND - 0.05:
+                if _stand_check != null:
+                        _stand_check.enabled = true
+                        _stand_check.force_shapecast_update()
+                        if _stand_check.is_colliding():
+                                target_h = shape.height
+                                target_eye = lerpf(EYE_CROUCH, EYE_STAND, inverse_lerp(HEIGHT_CROUCH, HEIGHT_STAND, shape.height))
+                        _stand_check.enabled = false
+        var k := 1.0 - exp(-12.0 * delta)
+        shape.height = lerpf(shape.height, target_h, k)
         _collision.position.y = shape.height * 0.5
-        _head.position.y = lerpf(_head.position.y, target_eye, 0.35)
+        _head.position.y = lerpf(_head.position.y, target_eye, k)
+
+
+func _build_stand_check() -> void:
+        _stand_check = ShapeCast3D.new()
+        _stand_check.name = "StandCheck"
+        var cap := CapsuleShape3D.new()
+        cap.radius = 0.33
+        cap.height = HEIGHT_STAND - 0.06
+        _stand_check.shape = cap
+        _stand_check.collision_mask = 1
+        _stand_check.position = Vector3(0, HEIGHT_STAND * 0.5 + 0.02, 0)
+        _stand_check.enabled = false
+        add_child(_stand_check)
+
+
+func _build_loot_sensor() -> void:
+        _loot_sensor = Area3D.new()
+        _loot_sensor.name = "LootSensor"
+        _loot_sensor.collision_layer = 0
+        _loot_sensor.collision_mask = 16
+        _loot_sensor.monitorable = false
+        var cs := CollisionShape3D.new()
+        var s := SphereShape3D.new()
+        s.radius = 1.2
+        cs.shape = s
+        _loot_sensor.add_child(cs)
+        add_child(_loot_sensor)
 
 
 func _apply_local_camera(_delta: float) -> void:
@@ -236,7 +304,17 @@ func _apply_local_camera(_delta: float) -> void:
 
 ## ------------------------------------------------------------------ mouse look
 func _unhandled_input(event: InputEvent) -> void:
-        if not is_local or not alive:
+        if not is_local:
+                return
+        if spectating and not alive:
+                # Ciclar objetivos con clicks mientras se especta.
+                if event is InputEventMouseButton and event.pressed:
+                        if event.button_index == MOUSE_BUTTON_LEFT:
+                                _cycle_spectate(1)
+                        elif event.button_index == MOUSE_BUTTON_RIGHT:
+                                _cycle_spectate(-1)
+                return
+        if not alive:
                 return
         if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
                 var s := 0.0022 * SettingsManager.sensitivity
@@ -272,6 +350,11 @@ func _setup_weapons() -> void:
                 w.setup(self, skins[slot])
                 w.visible = slot == 1
                 weapon_nodes[slot] = w
+        # En tercera persona, colgar el arma de la mano derecha del personaje.
+        if not is_local and _model_anim != null:
+                for slot in [1, 2, 3]:
+                        var wp: Node3D = weapon_nodes[slot]
+                        _model_anim.attach_to_right_hand(wp)
         current_slot = 1
         current_weapon = weapon_nodes[1]
         if is_local:
@@ -281,12 +364,51 @@ func _setup_weapons() -> void:
 func switch_slot(slot: int) -> void:
         if not alive or not weapon_nodes.has(slot) or current_slot == slot:
                 return
+        if slot == 1 and not has_rifle:
+                return
+        if slot == 2 and not has_pistol:
+                return
         for s in weapon_nodes:
                 weapon_nodes[s].visible = s == slot
         current_slot = slot
         current_weapon = weapon_nodes[slot]
         if is_local and current_weapon != null:
                 GameEvents.local_weapon_changed.emit(current_weapon.weapon_id, int(current_weapon.mag), int(current_weapon.reserve))
+
+
+## Disponibilidad de slots (loot). slot 1 = rifle, slot 2 = pistola.
+func set_slot_availability(slot: int, available: bool) -> void:
+        if slot == 1:
+                has_rifle = available
+        elif slot == 2:
+                has_pistol = available
+        else:
+                return
+        var w: Node3D = weapon_nodes.get(slot)
+        if w != null:
+                w.visible = available and current_slot == slot
+        if not available and current_slot == slot:
+                _force_slot(3)
+
+
+func _force_slot(slot: int) -> void:
+        if not weapon_nodes.has(slot):
+                return
+        for s in weapon_nodes:
+                weapon_nodes[s].visible = s == slot
+        current_slot = slot
+        current_weapon = weapon_nodes[slot]
+        if is_local and current_weapon != null:
+                GameEvents.local_weapon_changed.emit(current_weapon.weapon_id, int(current_weapon.mag), int(current_weapon.reserve))
+
+
+func weapon_flags() -> int:
+        var f := 0
+        if has_rifle:
+                f |= 1
+        if has_pistol:
+                f |= 2
+        return f
 
 
 func _handle_weapons(delta: float) -> void:
@@ -317,6 +439,30 @@ func _try_throw_grenade(gtype: int) -> void:
         var mm: Node = GameEvents.match_manager
         if mm != null:
                 mm.throw_grenade(gtype, origin, vel, gid, net_id)
+
+
+func add_grenades(counts: Dictionary) -> Dictionary:
+        ## Suma granadas respetando el maximo por tipo; devuelve lo NO recogido.
+        var max_he := 1
+        var max_flash := 2
+        var max_smoke := 1
+        var left := {}
+        for t in counts:
+                var cap := max_he
+                if int(t) == Utils.GRENADE_FLASH:
+                        cap = max_flash
+                elif int(t) == Utils.GRENADE_SMOKE:
+                        cap = max_smoke
+                var cur := int(grenades.get(int(t), 0))
+                var want := int(counts[t])
+                var add := clampi(want, 0, maxi(0, cap - cur))
+                if add > 0:
+                        grenades[int(t)] = cur + add
+                if want - add > 0:
+                        left[int(t)] = want - add
+        if is_local:
+                GameEvents.local_grenades_changed.emit(grenades)
+        return left
 
 
 ## ------------------------------------------------------------------ C4
@@ -389,6 +535,83 @@ func set_has_c4(v: bool) -> void:
                 GameEvents.local_c4_changed.emit(v)
 
 
+## ------------------------------------------------------------------ loot
+## Deteccion local (el peer conoce su posicion real); el servidor valida.
+func _handle_loot_detection(_delta: float) -> void:
+        var mm: Node = GameEvents.match_manager
+        if mm == null or not alive or _loot_sensor == null:
+                return
+        var best: Node = null
+        var best_d := 1e9
+        for a in _loot_sensor.get_overlapping_areas():
+                if a.is_in_group("loot") and a.has_method("loot_info"):
+                        var d := global_position.distance_squared_to(a.global_position)
+                        if d < best_d:
+                                best_d = d
+                                best = a
+        var hint := ""
+        if best != null:
+                var info: Dictionary = best.loot_info()
+                var kind := str(info.get("kind", ""))
+                var want_auto := false
+                var want_swap := false
+                if kind == "rifle":
+                        want_auto = not has_rifle
+                        want_swap = has_rifle
+                elif kind == "pistol":
+                        want_auto = not has_pistol
+                        want_swap = has_pistol
+                elif kind.begins_with("grenade_"):
+                        var gcount := int(info.get("count", 0))
+                        var cur := int(grenades.get(_grenade_kind_int(kind), 0))
+                        var cap := 1
+                        if kind == "grenade_flash":
+                                cap = 2
+                        want_auto = gcount > 0 and cur < cap
+                if want_auto:
+                        mm.request_loot_pickup(str(info.get("id", "")), false)
+                        hint = ""
+                elif want_swap:
+                        hint = "LOOT_HINT_SWAP"
+                        if Input.is_action_just_pressed("use"):
+                                mm.request_loot_pickup(str(info.get("id", "")), true)
+        if hint != _loot_hint_key:
+                _loot_hint_key = hint
+                GameEvents.loot_hint.emit(hint)
+
+
+static func _grenade_kind_int(kind: String) -> int:
+        match kind:
+                "grenade_flash":
+                        return Utils.GRENADE_FLASH
+                "grenade_smoke":
+                        return Utils.GRENADE_SMOKE
+        return Utils.GRENADE_HE
+
+
+## Aplica el resultado de un pickup broadcast por el servidor.
+func apply_loot_result(result: Dictionary) -> void:
+        var kind := str(result.get("kind", ""))
+        match kind:
+                "rifle":
+                        set_slot_availability(1, true)
+                "pistol":
+                        set_slot_availability(2, true)
+                "grenade_he", "grenade_flash", "grenade_smoke":
+                        pass
+        if bool(result.get("lost_rifle", false)):
+                set_slot_availability(1, false)
+        if bool(result.get("lost_pistol", false)):
+                set_slot_availability(2, false)
+        if bool(result.get("c4", false)):
+                set_has_c4(true)
+        var gi: Dictionary = result.get("grenades", {})
+        if not gi.is_empty():
+                add_grenades(gi)
+        if is_local and kind != "":
+                SoundPlayer.play_ui("ui_click", -6.0)
+
+
 ## ------------------------------------------------------------------ vida / dano
 ## El MatchManager del servidor llama esto en el peer victima.
 @rpc("authority", "call_remote", "reliable")
@@ -423,15 +646,129 @@ func set_alive_state(a: bool) -> void:
 
 
 func _set_alive_state(a: bool) -> void:
+        var was_alive := alive
         alive = a
         _model.visible = a
         visible = a or is_local  # el cuerpo local se oculta (solo ve su viewmodel)
         _collision.set_deferred("disabled", not a)
         for zone in _hitboxes:
                 zone.monitorable = a
-        if not a and is_local:
-                GameEvents.use_progress.emit("plant", -1.0)
-                GameEvents.use_progress.emit("defuse", -1.0)
+        if _model_anim != null:
+                if not a and was_alive:
+                        _model_anim.play_death()
+        if is_local:
+                _viewmodel.visible = a
+        if not a and was_alive:
+                if is_local:
+                        GameEvents.use_progress.emit("plant", -1.0)
+                        GameEvents.use_progress.emit("defuse", -1.0)
+                        _start_spectate()
+        else:
+                _stop_spectate()
+
+
+## ------------------------------------------------------------------ espectador
+func _start_spectate() -> void:
+        if not is_local or spectating:
+                return
+        spectating = true
+        _spectate_free = false
+        _spectate_target = null
+        _camera.top_level = true
+        _cycle_spectate(1)
+
+
+func _stop_spectate() -> void:
+        if not spectating:
+                return
+        spectating = false
+        _spectate_target = null
+        _camera.top_level = false
+        _camera.position = Vector3.ZERO
+        _camera.rotation = Vector3.ZERO
+        GameEvents.spectate_active = false
+        GameEvents.spectate_info = {}
+
+
+func _team_living_teammates() -> Array:
+        var mm: Node = GameEvents.match_manager
+        var out: Array = []
+        if mm == null:
+                return out
+        for pid in mm.actors:
+                var a: Node = mm.actors[pid]
+                if a != self and a.team == team and a.alive:
+                        out.append(a)
+        out.sort_custom(func(x: Node, y: Node) -> bool: return x.net_id < y.net_id)
+        return out
+
+
+func _cycle_spectate(dir: int) -> void:
+        var mates := _team_living_teammates()
+        if mates.is_empty():
+                # Nadie vivo del equipo: camara libre en el punto de muerte.
+                _spectate_free = true
+                _spectate_target = null
+                GameEvents.spectate_active = true
+                GameEvents.spectate_info = {"free": true}
+                return
+        var idx := mates.find(_spectate_target)
+        idx = (idx + dir + mates.size()) % mates.size() if idx >= 0 else 0
+        _spectate_free = false
+        _spectate_target = mates[idx]
+        GameEvents.spectate_active = true
+
+
+func _update_spectator(delta: float) -> void:
+        if not spectating:
+                return
+        if Input.is_action_just_pressed("spectate_next"):
+                _cycle_spectate(1)
+        elif Input.is_action_just_pressed("spectate_prev"):
+                _cycle_spectate(-1)
+        if not _spectate_free and _spectate_target != null:
+                if not is_instance_valid(_spectate_target) or not _spectate_target.alive:
+                        _cycle_spectate(1)
+                        if _spectate_free:
+                                return
+                if _spectate_target != null:
+                        var t: Node3D = _spectate_target as Node3D
+                        var eye: Vector3 = t.global_position + Vector3(0, EYE_STAND * 0.85, 0)
+                        var back: Vector3 = t.aim_dir() * -1.0
+                        var cam_pos: Vector3 = eye + back * 2.6 + Vector3(0, 0.5, 0)
+                        _camera.global_position = _camera.global_position.lerp(cam_pos, minf(1.0, delta * 6.0))
+                        _camera.look_at(eye + Vector3(0, 0.2, 0), Vector3.UP)
+                        GameEvents.spectate_info = {
+                                "name": t.player_name,
+                                "hp": int(t.health),
+                                "weapon": WeaponDB.display_name(str(t.current_weapon.weapon_id)) if t.current_weapon != null else "-",
+                        }
+        elif _spectate_free:
+                # Camara libre con mouse look.
+                rotation.y = look_yaw
+                _camera.rotation = Vector3(look_pitch, 0.0, 0.0)
+                GameEvents.spectate_info = {"free": true}
+
+
+## ------------------------------------------------------------------ animacion
+func _update_animation(delta: float) -> void:
+        if _model_anim == null or not _model.visible:
+                return
+        var speed := 0.0
+        var on_floor := is_on_floor()
+        var crouched := false
+        if _is_authority():
+                speed = Vector2(velocity.x, velocity.z).length()
+                crouched = in_crouch and on_floor
+        else:
+                speed = _vis_speed
+                crouched = _net_crouch
+        _model_anim.update_animation(delta, speed, on_floor, crouched)
+
+
+func play_character_action(action: String) -> void:
+        if _model_anim != null:
+                _model_anim.trigger_action(action)
 
 
 ## ------------------------------------------------------------------ red
@@ -439,16 +776,34 @@ func _send_state() -> void:
         if multiplayer.multiplayer_peer == null:
                 return
         rpc("rpc_state", global_position, look_yaw, look_pitch,
-                        in_crouch and is_on_floor(), current_slot, alive)
+                        in_crouch and is_on_floor(), current_slot, alive, weapon_flags(), _grenade_flags())
+
+
+## Empaqueta el inventario de granadas para el estado (host lo usa para loot).
+func _grenade_flags() -> int:
+        var he := clampi(int(grenades.get(Utils.GRENADE_HE, 0)), 0, 1)
+        var fl := clampi(int(grenades.get(Utils.GRENADE_FLASH, 0)), 0, 3)
+        var sm := clampi(int(grenades.get(Utils.GRENADE_SMOKE, 0)), 0, 1)
+        return he | (fl << 1) | (sm << 3)
+
+
+func _apply_grenade_flags(g: int) -> void:
+        grenades[Utils.GRENADE_HE] = (g & 1)
+        grenades[Utils.GRENADE_FLASH] = (g >> 1) & 3
+        grenades[Utils.GRENADE_SMOKE] = (g >> 3) & 1
 
 
 @rpc("authority", "call_remote", "unreliable")
-func rpc_state(pos: Vector3, yaw: float, pitch: float, crouched: bool, slot: int, a: bool) -> void:
+func rpc_state(pos: Vector3, yaw: float, pitch: float, crouched: bool, slot: int, a: bool, wflags: int = 3, gflags: int = 7) -> void:
         _net_pos = pos
         _net_yaw = yaw
         _net_pitch = pitch
         _net_crouch = crouched
-        if current_slot != slot:
+        _apply_grenade_flags(gflags)
+        if int(weapon_flags()) != wflags:
+                set_slot_availability(1, (wflags & 1) != 0)
+                set_slot_availability(2, (wflags & 2) != 0)
+        if current_slot != slot and ((slot == 1 and has_rifle) or (slot == 2 and has_pistol) or slot == 3):
                 switch_slot(slot)
         if alive != a:
                 _set_alive_state(a)
@@ -461,21 +816,26 @@ func _interpolate_state(delta: float) -> void:
         look_pitch = lerpf(look_pitch, _net_pitch, k)
 
 
-func _update_remote_visuals() -> void:
+func _update_remote_visuals(delta: float) -> void:
         if _is_authority():
                 return
         rotation.y = look_yaw
         _head.rotation.x = clampf(look_pitch, -1.55, 1.55)
         var shape: CapsuleShape3D = _collision.shape
-        var target_h := 1.25 if _net_crouch else 1.75
+        var target_h := HEIGHT_CROUCH if _net_crouch else HEIGHT_STAND
         shape.height = lerpf(shape.height, target_h, 0.2)
+        # Velocidad visual para las animaciones de locomocion remotas.
+        if delta > 0.0:
+                _vis_speed = lerpf(_vis_speed, global_position.distance_to(_last_vis_pos) / delta, 0.5)
+        _last_vis_pos = global_position
 
 
-## FX de disparo para los demas peers (sonido + bala visual).
+## FX de disparo para los demas peers (sonido + bala visual + animacion).
 @rpc("authority", "call_remote", "unreliable")
 func rpc_fire_fx(origin: Vector3, dir: Vector3, weapon_id: String) -> void:
         if _is_authority():
                 return
+        play_character_action("shoot" if weapon_id != "knife" else "melee")
         var sound := "knife" if weapon_id == "knife" else "shot_" + weapon_id
         SoundPlayer.play_at_3d(sound, origin, -4.0)
         if weapon_id == "knife":
@@ -490,7 +850,7 @@ func rpc_fire_fx(origin: Vector3, dir: Vector3, weapon_id: String) -> void:
         var scene := get_tree().current_scene
         if scene != null:
                 scene.add_child(b)
-                b.global_position = origin
+                b.global_position = origin + dir * 0.6
 
 
 ## ------------------------------------------------------------------ helpers
@@ -514,7 +874,12 @@ func reset_for_round(pos: Vector3, yaw: float, keep_score: bool = true) -> void:
         _plant_progress = 0.0
         _defuse_progress = 0.0
         _net_pos = pos
+        _vis_speed = 0.0
+        _last_vis_pos = pos
         _set_alive_state(true)
+        # Nueva ronda: inventario completo de nuevo.
+        set_slot_availability(1, true)
+        set_slot_availability(2, true)
         for slot in weapon_nodes:
                 weapon_nodes[slot].reset_ammo()
         switch_slot(1)
@@ -580,4 +945,6 @@ func _build_model() -> void:
         if _model_built:
                 return
         _model_built = true
-        Skins.build_character_model(_model, character_id, skin_character, team, skin_backpack)
+        _model_anim = CHARACTER_MODEL.new()
+        _model.add_child(_model_anim)
+        _model_anim.build(character_id, skin_character, team, skin_backpack)
