@@ -28,7 +28,7 @@ jobs:
           set -e
           mkdir -p /opt/godot
           curl -L --fail -o /tmp/godot.zip \
-            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_${GODOT_VERSION}-stable_linux.x86_64.zip"
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           unzip -o /tmp/godot.zip -d /opt/godot
           chmod +x /opt/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
           echo "GODOT=/opt/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
@@ -40,7 +40,7 @@ jobs:
           mkdir -p "$TDIR"
           if [ ! -f "$TDIR/version.txt" ]; then
             curl -L --fail -o /tmp/templates.tpz \
-              "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_${GODOT_VERSION}-stable_export_templates.tpz"
+              "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
             unzip -o /tmp/templates.tpz -d /tmp/tpl
             mv /tmp/tpl/templates/* "$TDIR/"
           fi
@@ -79,7 +79,7 @@ jobs:
           set -e
           mkdir -p /opt/godot
           curl -L --fail -o /tmp/godot.zip \
-            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_${GODOT_VERSION}-stable_linux.x86_64.zip"
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           unzip -o /tmp/godot.zip -d /opt/godot
           chmod +x /opt/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
           echo "GODOT=/opt/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
@@ -91,7 +91,7 @@ jobs:
           mkdir -p "$TDIR"
           if [ ! -f "$TDIR/version.txt" ]; then
             curl -L --fail -o /tmp/templates.tpz \
-              "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_${GODOT_VERSION}-stable_export_templates.tpz"
+              "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
             unzip -o /tmp/templates.tpz -d /tmp/tpl
             mv /tmp/tpl/templates/* "$TDIR/"
           fi
