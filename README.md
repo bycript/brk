@@ -46,8 +46,11 @@ El juego detecta el idioma del sistema (`auto`): si es espanol o portugues lo ap
 | Saltar | `Espacio` |
 | Disparar | Click izquierdo |
 | Recargar | `R` |
-| Armas (rifle / pistola / cuchillo) | `1` `2` `3` o rueda del mouse |
-| Granada HE / Flashbang / Smoke | `4` / `5` / `6` |
+| Armas (rifle / pistola / cuchillo / escopeta) | `1` `2` `3` `7` o rueda del mouse |
+| Sniper (alterna con el rifle) | `1` de nuevo |
+| Zoom telescopico sniper (sin zoom / 1x / 2x) | Click derecho |
+| Granada HE / Flashbang / Smoke (equipar en mano) | `4` / `5` / `6` |
+| Lanzar granada: tiro largo / lob corto | Click izquierdo / Click derecho |
 | Usar (plantar / desactivar C4, mantener) | `E` |
 | Tirar el C4 al piso | `G` |
 | Scoreboard | `Tab` (mantener) |
@@ -81,6 +84,17 @@ El C4 se planta manteniendo `E` dentro de una zona de bomba (sitios A/B) siendo 
 - **Tercer personaje "Universal"** (Locker > Characters): modelo Quaternius con animaciones completas (recarga, salto, agachado, muerte reales).
 - **Sonidos**: disparo de rifle y cuchillo de una libreria CC0 real, y sonidos de cambio de arma / salto / aterrizaje de Kenney Starter Kit FPS.
 - **Mapas texturizados**: suelos, paredes y sitios de bomba con texturas grid de Kenney Prototype Textures (CC0).
+
+### Novedades v1.4 — modelos y sonidos reales (CS:GO style)
+
+- **Armas 3D militares reales** (GLB del juego demo Magdump, MIT, con texturas PBR embebidas): AK-47 con madera laminada, M4A1, P226, M1911, M24, AWM y **escopeta nueva** (`7` o rueda, 8 postas por disparo). Skins alternativos que cambian el modelo: rifle_arctic / escopeta y pistola usan los GLB del addon MIT de Jeh3no; rifle_gold equipa M4A1/AWM/M1911.
+- **Brazos FPS animados** (rig gdquest MIT): el arma se cuelga del hueso de la mano derecha y sigue la mano en el disparo y la recarga de cargador; sway al mover el mouse, bob al caminar, fogonazo y casquillo real (GLB de lata de laton).
+- **Operadores reales**: pantalla previa de **seleccion de operador** (CT / T) con **visor 3D en tiempo real** (SubViewport) antes de aparecer en el mapa, en Play Offline, al unirse por codigo y al crear servidor; **DEPLOY** entra a la partida con el operador elegido. Minimo 3 operadores por bando: soldados riggeados de TinyStrike (ISC, 17 animaciones) y Magdump (MIT, 50 animaciones: aim/crouch/shoot/reload/death...), mas los clasicos Kenney/Quaternius. Los bots tambien usan operadores reales por equipo.
+- **Mapas nuevos**: `de_dustyard` (estilo CS: sitios A/B, contenedores, barriles, generador, auto quemada, cielo HDRI real de atardecer + ReflectionProbe) y `aim_range` (campo de practica adaptado del addon de Jeh3no: blancos fijos y **blancos moviles** que se abaten al recibir impactos). Los props del mapa son modelos GLB reales con colision (cero cajas planas).
+- **Iluminacion realista para 4 GB**: cielo HDRI + tonemap Filmic + glow sutil + niebla ligera; texturas PBR (Albedo + Normal + Roughness) limitadas a 1024 px.
+- **Sonidos 100% reales**: grabaciones CC0 de buddingmonkey "FreeFirearmsSFXLibrary" (AK-47, AR-15, Mosin, Mossberg, 1911, Walther PPQ + mecanica completa: cargadores, cerrojos, dry fire) y del juego Magdump (disparos por arma near/world/distant, pasos concreto/madera/pasto, impactos, explosiones, clicks de UI). Pitch aleatorio por disparo: ningun tiro suena igual.
+- **Granadas realistas** (modelos TinyStrike): se equipan en la mano con `4/5/6` (no se tiran solas), click izquierdo lanza fuerte y click derecho lanza lob corto; fisica RigidBody3D con rebote por superficie (metal/madera/concreto) y skins de granada seleccionables en el Locker.
+- **Tema Rockstar compartido**: `assets/ui/rockstar_theme.tres` aplica la paleta negra/carbono + ambar `#fcaf17` a menu, HUD, pantalla de carga, scoreboard, pausa, admin y Settings (incluido el editor de mirillas con vista previa).
 
 ## 5. Play Offline (vs Bots)
 
