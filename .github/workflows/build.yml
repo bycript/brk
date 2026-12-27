@@ -93,7 +93,9 @@ jobs:
         run: $GODOT --headless --path . --import
 
       - name: Headless smoke test (autotest)
-        run: $GODOT --headless --path . -- +autotest
+        # timeout: si el test no termina en 180 s el paso falla en vez de
+        # bloquear el runner (el autotest completo tarda ~10 s).
+        run: timeout 180 $GODOT --headless --path . -- +autotest
 
       - name: Export Windows Desktop (x86_64, embed_pck)
         run: mkdir -p build/windows && $GODOT --headless --path . --export-release "Windows Desktop" build/windows/BrokeStrike.exe
