@@ -24,6 +24,8 @@ const SkinsLib := preload("res://scripts/gameplay/skins.gd")
 
 ## Tuning del modelo GLB por arma: escalar a tamano de juego, corregir
 ## orientacion y pose de agarre en la mano derecha del rig de brazos.
+## hand_rot (80,0,0) verificado por probe headless: con el rig girado 180 en
+## yaw, el cañon queda a -0.999 Z de camara (antes -90 invertia el arma).
 ## hand_pos/hand_rot: offset del arma respecto al ancla del hueso. El pivot
 ## del modelo se centra en la EMPUNADURA (nodo MagazineGrip* del GLB), asi
 ## las manos agarran el arma desde el mango y no flota ni queda atravesada.
@@ -33,19 +35,19 @@ const MODEL_TUNE := {
         "rifle": {"path": "res://assets/models/weapons/wp/wp_ak47.glb", "scale": 1.0,
                 "path_skin": {"rifle_arctic": "res://assets/models/weapons/jeh3no/assault_rifle.glb",
                                 "rifle_gold": "res://assets/models/weapons/wp/wp_m4a1.glb"},
-                "hand_pos": Vector3(0, 0.02, 0.03), "hand_rot": Vector3(-90, 0, 0)},
+                "hand_pos": Vector3(0, 0, 0), "hand_rot": Vector3(80, 0, 0)},
         "sniper": {"path": "res://assets/models/weapons/wp/wp_m24.glb", "scale": 1.0,
                 "path_skin": {"rifle_gold": "res://assets/models/weapons/wp/wp_awm.glb"},
-                "hand_pos": Vector3(0, 0.02, 0.02), "hand_rot": Vector3(-90, 0, 0)},
+                "hand_pos": Vector3(0, 0, 0), "hand_rot": Vector3(80, 0, 0)},
         "shotgun": {"path": "res://assets/models/weapons/wp/wp_shotgun.glb", "scale": 1.0,
                 "path_skin": {"rifle_arctic": "res://assets/models/weapons/jeh3no/shotgun.glb"},
-                "hand_pos": Vector3(0, 0.02, 0.0), "hand_rot": Vector3(-90, 0, 0)},
+                "hand_pos": Vector3(0, 0, 0), "hand_rot": Vector3(80, 0, 0)},
         "pistol": {"path": "res://assets/models/weapons/wp/wp_p226.glb", "scale": 1.35,
                 "path_skin": {"pistol_carbon": "res://assets/models/weapons/jeh3no/pistol.glb",
                                 "rifle_gold": "res://assets/models/weapons/wp/wp_m1911.glb"},
-                "hand_pos": Vector3(0, 0.02, 0.06), "hand_rot": Vector3(-90, 0, 0)},
+                "hand_pos": Vector3(0, 0, 0), "hand_rot": Vector3(80, 0, 0)},
         "knife": {"path": "res://assets/models/weapons/vm_knife.glb", "scale": 1.6,
-                "hand_pos": Vector3(0, 0.02, -0.02), "hand_rot": Vector3(-90, 0, 0)},
+                "hand_pos": Vector3(0, 0, 0), "hand_rot": Vector3(80, 0, 0)},
 }
 
 ## Orientacion fisica de cada GLB (verificada por probe de nodos/vuertos):

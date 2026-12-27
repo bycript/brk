@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bu73xj7blx82k"
-path="res://.godot/imported/rusted_wheel_rim_01_rusted_wheel_rim_01_diff.webp-a6d529d5dac8ce70295351bc10c7a09e.ctex"
+path.s3tc="res://.godot/imported/rusted_wheel_rim_01_rusted_wheel_rim_01_diff.webp-a6d529d5dac8ce70295351bc10c7a09e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "74b6f6a321289d0d8392828fdee0afb5"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/real/rusted_wheel_rim_01_rusted_wheel_rim_01_diff.webp"
-dest_files=["res://.godot/imported/rusted_wheel_rim_01_rusted_wheel_rim_01_diff.webp-a6d529d5dac8ce70295351bc10c7a09e.ctex"]
+dest_files=["res://.godot/imported/rusted_wheel_rim_01_rusted_wheel_rim_01_diff.webp-a6d529d5dac8ce70295351bc10c7a09e.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

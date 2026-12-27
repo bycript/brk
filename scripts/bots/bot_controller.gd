@@ -46,6 +46,17 @@ var repath_timer := 0.0
 var strafe_dir := 1.0
 var strafe_timer := 0.0
 
+## Anti-trabado en paredes (v1.6): los bots empujaban contra la geometria
+## hasta quedarse clavados. Watchdog: si el input avanza y en STUCK_TIME no
+## recorrio STUCK_MIN_DIST, se re-calcula el camino y se busca una direccion
+## libre con raycast (evasion de pared)."
+var _stuck_clock := 0.0
+var _stuck_moved := 0.0
+var _stuck_last_pos := Vector3.ZERO
+const STUCK_TIME := 1.2
+const STUCK_MIN_DIST := 0.45
+const PROBE_DIST := 1.4
+
 
 func _ready() -> void:
         player = get_parent() as CharacterBody3D
@@ -75,6 +86,7 @@ func _physics_process(delta: float) -> void:
         _sense()
         _update_objective(mm, map, delta)
         _act(delta, mm)
+        _unstick_tick(delta, map)
 
 
 ## ------------------------------------------------------------------ percepcion
@@ -203,12 +215,70 @@ func _navigate(delta: float) -> void:
                         path.clear()
                         player.in_move = Vector2.ZERO
                 return
-        var dir := to.normalized()
+        var dir := _steer_clear_wall(to.normalized())
         var desired_yaw := atan2(-dir.x, -dir.z)
         player.look_yaw = lerp_angle(player.look_yaw, desired_yaw, minf(1.0, delta * 6.0))
         player.look_pitch = lerpf(player.look_pitch, 0.0, minf(1.0, delta * 4.0))
         var local := player.global_transform.basis.inverse() * dir
         player.in_move = Vector2(local.x, local.z) * float(p["move_speed"])
+
+
+## Evasion de pared: rayo al frente a la altura del pecho; si golpea geometria
+## a menos de PROBE_DIST, prueba 45/90/-90 grados y usa la direccion libre
+## (antes los bots caminaban EMPUJANDO la pared hasta clavarse).
+func _steer_clear_wall(dir: Vector3) -> Vector3:
+        var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+        var eye: Vector3 = player.get_eye_pos() - Vector3(0, 0.55, 0)
+        if not _wall_blocked(space, eye, dir):
+                return dir
+        for ang in [45.0, -45.0, 80.0, -80.0, 120.0, -120.0]:
+                var cand := dir.rotated(Vector3.UP, deg_to_rad(ang)).normalized()
+                if not _wall_blocked(space, eye, cand):
+                        return cand
+        return dir
+
+
+func _wall_blocked(space: PhysicsDirectSpaceState3D, eye: Vector3, dir: Vector3) -> bool:
+        var res := Utils.world_ray(space, eye, eye + dir * PROBE_DIST, [player.get_rid()], true)
+        return bool(res.get("hit", false))
+
+
+## Watchdog anti-trabado: ventana de STUCK_TIME s; si con input de avance el
+## desplazamiento real fue menor que STUCK_MIN_DIST -> repath + empujon libre.
+func _unstick_tick(delta: float, map: Node) -> void:
+        var moving: bool = player.in_move.length_squared() > 0.04
+        _stuck_clock += delta
+        _stuck_moved += player.global_position.distance_to(_stuck_last_pos)
+        _stuck_last_pos = player.global_position
+        if _stuck_clock < STUCK_TIME:
+                return
+        var trapped := moving and _stuck_moved < STUCK_MIN_DIST
+        _stuck_clock = 0.0
+        _stuck_moved = 0.0
+        if not trapped:
+                return
+        # 1) re-planificar el camino desde la posicion actual.
+        repath_timer = 0.0
+        path = []
+        # 2) empujon hacia la direccion libre mas cercana (despega de la pared).
+        var fwd: Vector3 = player.aim_dir()
+        fwd.y = 0.0
+        if fwd.length_squared() < 0.001:
+                fwd = Vector3(0, 0, -1)
+        fwd = fwd.normalized()
+        var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+        var eye: Vector3 = player.get_eye_pos() - Vector3(0, 0.55, 0)
+        var free := Vector3.ZERO
+        for ang in [60.0, -60.0, 110.0, -110.0, 165.0, -165.0, 180.0]:
+                var cand := fwd.rotated(Vector3.UP, deg_to_rad(ang)).normalized()
+                if not _wall_blocked(space, eye, cand):
+                        free = cand
+                        break
+        if free != Vector3.ZERO:
+                var local: Vector3 = player.global_transform.basis.inverse() * free
+                player.in_move = Vector2(local.x, local.z).limit_length(1.0)
+                # dejo el impulso unos frames: bloqueo el repath inmediato.
+                repath_timer = 0.4
 
 
 ## Plantar / desactivar C4 cuando corresponde.

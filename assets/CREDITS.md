@@ -228,3 +228,13 @@ Fence006 (ColorA), Leaking003 (ColorA).
 
 Fuente: repo Magdump (MIT), original de Poly Haven (CC0). Uso:
 `assets/env/sky_sunset.hdr` como PanoramaSkyMaterial de `de_dustyard`.
+
+## Operadores estilizados — KayKit (Kay Lousberg, https://kaylousberg.com)
+
+| Pack | Licencia | Archivos en el proyecto |
+| --- | --- | --- |
+| Character Pack: Adventurers 1.0 (GLB) | **CC0** ("Free for personal and commercial use, no attribution required") — LICENSE.txt del pack incluida en `assets/models/characters/kaykit/LICENSE.txt` | `kaykit_knight.glb`, `kaykit_rogue.glb` (Rogue_Hooded), `kaykit_barbarian.glb`, `kaykit_mage.glb` — 4 operadores estilizados riggeados con **76 animaciones** cada uno (locomocion, combate 1H/2H, Jump_Start/Idle/Land, Death_A/B, PickUp, Hit, Cheer...). Descargado del repo oficial https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 (2026-12-27) |
+
+Notas de integracion KayKit:
+- Rig propio (`hand.r`, `handslot.r`, 41 huesos) mirando a +Z como el resto; el juego aplica yaw 180 y mapea la familia `Rig.KAYKIT` en `character_model.gd`.
+- Atlas de textura unico 1024x1024 embebido en el GLB (importado con compresion VRAM + mipmaps).

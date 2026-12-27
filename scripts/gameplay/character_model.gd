@@ -28,18 +28,31 @@ const MODEL_PATHS := {
 	"ct_soldier": "res://assets/models/characters/char_soldier_ct.glb",
 	"t_soldier": "res://assets/models/characters/char_soldier_t.glb",
 	"mp_soldier": "res://assets/models/characters/char_soldier.glb",
+	# Operadores estilizados tipo "Fortnite" (KayKit Adventurers, CC0): rig
+	# propio con 76 animaciones y handslot.r como ancla de armas.
+	"kaykit_knight": "res://assets/models/characters/kaykit/kaykit_knight.glb",
+	"kaykit_rogue": "res://assets/models/characters/kaykit/kaykit_rogue.glb",
+	"kaykit_barbarian": "res://assets/models/characters/kaykit/kaykit_barbarian.glb",
+	"kaykit_mage": "res://assets/models/characters/kaykit/kaykit_mage.glb",
 }
 
 ## Familias de rig para el mapeo de animaciones / facing.
-enum Rig { KENNEY, UNIVERSAL, TINY, MP }
+enum Rig { KENNEY, UNIVERSAL, TINY, MP, KAYKIT }
 
 const RIG_OF := {
 	"male": Rig.KENNEY, "female": Rig.KENNEY, "universal": Rig.UNIVERSAL,
 	"ct_soldier": Rig.TINY, "t_soldier": Rig.TINY, "mp_soldier": Rig.MP,
+	"kaykit_knight": Rig.KAYKIT, "kaykit_rogue": Rig.KAYKIT,
+	"kaykit_barbarian": Rig.KAYKIT, "kaykit_mage": Rig.KAYKIT,
 }
 
 ## Familias que miran a +Z en su GLB (necesitan yaw 180 para el juego).
-const NEEDS_YAW := ["male", "female", "universal"]
+## Verificado por probe headless (v1.6): en los 6 GLB el hueso derecho queda
+## en x NEGATIVA (RightHand/arm-right/hand_r), o sea que TODOS miran a +Z.
+## Antes los soldados Tiny/Magdump quedaban de espaldas (bug "no se ven de
+## frente" / se mueven en direccion incorrecta).
+const NEEDS_YAW := ["male", "female", "universal", "ct_soldier", "t_soldier",
+	"mp_soldier", "kaykit_knight", "kaykit_rogue", "kaykit_barbarian", "kaykit_mage"]
 
 ## Estado locomocion -> nombre de animacion por familia de rig.
 const LOCOMOTION := {
@@ -51,6 +64,8 @@ const LOCOMOTION := {
 		"jump": "Jump", "fall": "Jump_Idle", "crouch": "Duck"},
 	Rig.MP: {"idle": "aim_idle", "walk": "aim_walk", "sprint": "aim_sprint",
 		"jump": "jump_loop", "fall": "jump_loop", "crouch": "crouch_idle"},
+	Rig.KAYKIT: {"idle": "Idle", "walk": "Walking_A", "sprint": "Running_A",
+		"jump": "Jump_Full_Short", "fall": "Jump_Idle", "crouch": "Idle"},
 }
 
 ## Acciones one-shot por familia (el disparo/recarga del soldado Magdump son
@@ -64,6 +79,8 @@ const ACTIONS := {
 		"pickup": ""},
 	Rig.MP: {"shoot": "shoot", "reload": "reload", "melee": "melee",
 		"pickup": "pickup"},
+	Rig.KAYKIT: {"shoot": "1H_Ranged_Shoot", "reload": "1H_Ranged_Reload",
+		"melee": "Unarmed_Melee_Attack_Punch_A", "pickup": "PickUp"},
 }
 
 const JUMP_START := {
@@ -84,12 +101,17 @@ const LOOPS := {
 	Rig.TINY: ["Idle", "Run", "Run_Gun", "Duck", "Idle_Shoot", "Jump_Idle"],
 	Rig.MP: ["aim_idle", "aim_walk", "aim_sprint", "aim_crouch_idle",
 		"crouch_idle", "idle", "jump_loop", "ready_idle"],
+	Rig.KAYKIT: ["Idle", "Walking_A", "Running_A", "Jump_Idle", "Unarmed_Idle",
+		"1H_Ranged_Aiming", "2H_Melee_Idle", "Blocking", "Spellcasting"],
 }
 
 ## Huesos de mano aceptados (Kenney "arm-right", Quaternius "hand_r",
 ## soldados Mixamo/"RightHand").
+## El orden importa: para KayKit matchea "hand.r" (mano real) ANTES de
+## "handslot.r": la direccion wrist->hand (dedos) en cada frame da el porte
+## natural del arma (abajo en reposo, al frente al apuntar).
 const HAND_BONES := ["arm-right", "hand_r", "hand-right", "RightHand", "hand_R",
-	"hand.R", "mixamorig_RightHand"]
+	"hand.R", "mixamorig_RightHand", "LowerArm.R", "hand.r", "handslot.r"]
 
 const BACKPACK_GLB := "res://assets/models/props/item-luggage.glb"
 
@@ -250,12 +272,47 @@ func attach_to_right_hand(node: Node3D) -> bool:
 	if node.get_parent() != null:
 		node.get_parent().remove_child(node)
 	att.add_child(node)
-	# Compensa la escala del wrapper para que el arma conserve su tamano real
-	# y la alinea a lo largo del brazo (hueso apunta hacia abajo en reposo).
-	var comp := (1.0 / maxf(_wrapper.scale.x, 0.0001)) * 0.676
-	node.scale = Vector3.ONE * comp
-	node.position = Vector3(0, -0.20, 0.06)
-	node.rotation_degrees = Vector3(-180, 0, 0)
+	# Orientacion/posicion del arma calculada en runtime (v1.6): cada familia
+	# de rig conviene ejes distintos (Kenney apunta el hueso al hombro,
+	# Mixamo por los dedos, TinyStrike por el antebrazo). Se calcula la
+	# direccion "dedos" con la diferencia de posiciones hueso-hijo vs
+	# hueso-padre y se arma una base ortonormal: cañon (-Z del arma) alineado
+	# con los dedos, tope del arma hacia arriba en el mundo.
+	var bone_pose: Transform3D = skeleton.get_bone_global_pose(bone)
+	var bone_parent := skeleton.get_bone_parent(bone)
+	var fingers := Vector3(0, 1, 0)
+	if bone_parent >= 0:
+		var parent_pose := skeleton.get_bone_global_pose(bone_parent)
+		var d: Vector3 = bone_pose.origin - parent_pose.origin
+		if d.length() > 0.0001:
+			fingers = d.normalized()
+	var skel_scale: float = maxf(absf(skeleton.global_transform.basis.get_scale().x), 0.0001)
+	var grip_world: Transform3D = (skeleton.global_transform * bone_pose)
+	# KayKit: handslot.r ya trae la pose de arma del autor: identidad y ya.
+	if str(skeleton.get_bone_name(bone)).to_lower().contains("handslot"):
+		var s2 := 0.62 / skel_scale
+		node.transform = Transform3D(Basis(Vector3(s2, 0, 0), Vector3(0, s2, 0),
+				Vector3(0, 0, s2)), Vector3.ZERO)
+		parts["hand_attachment"] = att
+		return true
+	var fwd_world: Vector3 = (grip_world.basis * fingers).normalized()
+	# Base RIGHT-HANDED: z del arma = -fwd (el cañon sale por -Z), y = arriba.
+	# x = fwd x UP (si fuera UP x fwd el determinante da -1: arma espejada).
+	var right_world: Vector3 = fwd_world.cross(Vector3.UP).normalized()
+	var up_world: Vector3 = right_world.cross(fwd_world).normalized()
+	var target_rot := Basis(right_world, up_world, -fwd_world)
+	# Empunadura: palma + 6 cm a lo largo de los dedos.
+	var target_pos := grip_world.origin + fwd_world * 0.06
+	# Local del attachment = pose del hueso (con la escala heredada del rig):
+	# rotacion sin escala (ortonormalizada) y escala que cancela la heredada
+	# para que el arma mida lo mismo en cualquier rig (mp_soldier es Mixamo
+	# en cm, ~100x mas grande que el wrapper).
+	var inv_rot: Basis = grip_world.basis.orthonormalized().inverse()
+	var local_rot: Basis = inv_rot * target_rot
+	var s := 0.62 / skel_scale
+	var local_pos: Vector3 = grip_world.affine_inverse() * target_pos
+	node.transform = Transform3D(Basis(local_rot.x.normalized() * s,
+			local_rot.y.normalized() * s, local_rot.z.normalized() * s), local_pos)
 	parts["hand_attachment"] = att
 	return true
 

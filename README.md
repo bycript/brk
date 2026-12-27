@@ -6,6 +6,31 @@
 
 - Motor: Godot 4.8 stable (features `4.8` + `GL Compatibility`)
 - Idiomas: EN / ES / PT con deteccion automatica del SO (`OS.get_locale_language()`)
+
+## v1.6 - Correccion de crashes + orientacion + contenido nuevo
+
+**Estabilidad (PCs de bajos recursos):**
+- Causa principal de los crasheos corregida: TODAS las texturas 3D se importaban **sin compresion VRAM (RGBA crudo ~4 MB/textura) y sin mipmaps** (aliasing + consumo brutal de VRAM y ancho de banda en GPU integrada -> reset del driver). Ahora: `compress/mode=2` (VRAM) + mipmaps en las ~280 texturas 3D; UI/sprays quedan lossless.
+- Limite de FPS (`run/max_fps=60`) + VSync forzado (`vsync_mode=1`) en project.godot: la GPU ya no renderiza a miles de FPS.
+- La pantalla de carga inicial ya NO precarga los 2 mapas a la vez en RAM y no bloquea el hilo principal al cerrar (`load_threaded_get` solo sobre recursos ya terminados).
+- Quitar advertencias de material invalido en la humareda (noise_scale).
+
+**Orientacion (verificada con probes matematicos headless):**
+- Armas en primera persona apuntaban hacia el jugador: `hand_rot` del rig de brazos era (-90,0,0) -> el cañon quedaba a +0.99 Z (a la cara). Corregido a **(80,0,0)**: cañon a -0.999 Z de camara (dot 0.98 medido). El agarre (GUN_OFFSET) recalibrado a la palma.
+- Avatares de espaldas: TODOS los GLB (Kenney/Quaternius/TinyStrike/Magdump) miran a +Z (probe: hueso derecho en x negativa); `NEEDS_YAW` ahora incluye a los soldados Tiny/Magdump que faltaban.
+- Arma en mano (3P): re-escrito `attach_to_right_hand` con base ortonormal calculada en runtime (direccion "dedos" = hueso hijo - hueso padre), escala que cancela la heredada del rig (funciona con Mixamo en cm y con rigs ~3.4 u). Antes: rotacion fija -180 y escala fija (arma invertida/flotante en algunos rigs).
+
+**Pantalla de carga de partida:**
+- La barra mostraba el ENUM de estado de `load_threaded_get_status` (0..4) en vez del progreso -> quedaba clavada en 2%. Ahora lee el array de progreso real.
+
+**Bots:**
+- Los bots se clavaban contra las paredes: ahora tienen evasion de pared por raycast (45/80/120 grados) y watchdog anti-trabado (si en 1.2 s con input avanzo < 0.45 m -> recalcula camino + empujon hacia la direccion libre).
+
+**Contenido nuevo:**
+- 4 operadores estilizados tipo "Fortnite" (KayKit Adventurers, CC0, rig con 76 animaciones): Knight y Rogue (CT), Barbarian y Mage (T). Los bots usan los operadores estilo RCON (mp_soldier) por defecto.
+- 2 mapas nuevos: **de_oasis** (defuse, sitios A/B, mid con edificio, longs) y **dm_sandstorm** (deathmatch, arena con torre central y contenedores), con spawns verificados contra geometria y grafo de navegacion probado (48/36 enlaces).
+- Libreria de animaciones KayKit integrada por familia de rig (Idle/Walking/Running/Jump_Start/Idle/Land, disparo 1H, recarga, melee, muerte, PickUp).
+
 - Red: ENet multijugador con **"Server Code"** (sin compartir IP publica) + modo mock local
 - Offline: partida contra bots con dificultad Easy / Medium / Hard
 - CI: build automatico de `BrokeStrike.exe` (embed_pck) y **Linux Dedicated Server** headless

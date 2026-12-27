@@ -721,7 +721,7 @@ func _open_operator(action: String, cfg: Dictionary) -> void:
         _pending_cfg = cfg
         _op_selected = SettingsManager.character_id
         if not Skins.OPERATORS.has(_op_selected):
-                _op_selected = "op_ct_sgt"
+                _op_selected = "op_ct_recon"
         var op: Dictionary = Skins.OPERATORS[_op_selected]
         _op_team = int(op.get("team", Utils.TEAM_CT))
         if _op_team == 0:

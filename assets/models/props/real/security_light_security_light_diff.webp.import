@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3ube4186mcio"
-path="res://.godot/imported/security_light_security_light_diff.webp-07263af46093e5bb62d84dc5722029ef.ctex"
+path.s3tc="res://.godot/imported/security_light_security_light_diff.webp-07263af46093e5bb62d84dc5722029ef.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5437e449f6f8f04c84209ab8646314e0"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/real/security_light_security_light_diff.webp"
-dest_files=["res://.godot/imported/security_light_security_light_diff.webp-07263af46093e5bb62d84dc5722029ef.ctex"]
+dest_files=["res://.godot/imported/security_light_security_light_diff.webp-07263af46093e5bb62d84dc5722029ef.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

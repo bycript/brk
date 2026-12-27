@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dvcb6ll4jkxst"
-path="res://.godot/imported/wp_ak47_ak47_bakelite_polymer_roughness.webp-6fd8a7d302d93ca44373bdcf555e2858.ctex"
+path.s3tc="res://.godot/imported/wp_ak47_ak47_bakelite_polymer_roughness.webp-6fd8a7d302d93ca44373bdcf555e2858.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b8b579ff18d204ca4b600a410212b51c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/wp/wp_ak47_ak47_bakelite_polymer_roughness.webp"
-dest_files=["res://.godot/imported/wp_ak47_ak47_bakelite_polymer_roughness.webp-6fd8a7d302d93ca44373bdcf555e2858.ctex"]
+dest_files=["res://.godot/imported/wp_ak47_ak47_bakelite_polymer_roughness.webp-6fd8a7d302d93ca44373bdcf555e2858.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

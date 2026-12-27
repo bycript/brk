@@ -191,6 +191,18 @@ func _run_autotest() -> void:
         _check(failures, "hud_overlay_humo", hud_probe2.has_method("_update_smoke_overlay") and hud_probe2.has_method("zoom_stage_hud"))
         hud_probe2.free()
 
+        # --- v1.6: operadores KayKit (estilo Fortnite), mapas nuevos ---
+        _check(failures, "kaykit_modelos", ResourceLoader.exists("res://assets/models/characters/kaykit/kaykit_knight.glb") and ResourceLoader.exists("res://assets/models/characters/kaykit/kaykit_barbarian.glb"))
+        var kk: Node = load("res://scripts/gameplay/character_model.gd").new()
+        kk.build("kaykit_knight", "default", Utils.TEAM_CT)
+        var kk_ap: AnimationPlayer = kk.anim_player
+        _check(failures, "kaykit_animaciones", kk_ap != null and kk_ap.has_animation("Idle") and kk_ap.has_animation("Walking_A") and kk_ap.has_animation("1H_Ranged_Shoot") and kk_ap.has_animation("Death_A"))
+        kk.free()
+        _check(failures, "operadores_kaykit", Skins.OPERATORS.has("op_ct_knight") and Skins.OPERATORS.has("op_t_barbarian"))
+        _check(failures, "mapas_v16", MapRegistry.MAPS.has("de_oasis") and MapRegistry.MAPS.has("dm_sandstorm"))
+        _check(failures, "scene_oasis", load("res://scenes/maps/de_oasis.tscn") != null)
+        _check(failures, "scene_sandstorm", load("res://scenes/maps/dm_sandstorm.tscn") != null)
+
         var err := NetworkManager.start_offline("de_warehouse", "medium", 2)
         _check(failures, "offline_start", err == "")
         await get_tree().create_timer(5.0).timeout
@@ -254,6 +266,10 @@ func _run_autotest() -> void:
                 # el rpc del host a si mismo con call_remote no se entregaba).
                 var local_player: Node = mm.actors.get(NetworkManager.local_id())
                 if local_player != null:
+                        # Reset previo: con la IA v1.6 los bots llegan a pelear
+                        # durante la ventana del test y podrian dejar al jugador
+                        # local herido/muerto antes de la verificacion.
+                        local_player.reset_for_round(local_player.global_position, 0.0)
                         var flash_seen := [false]
                         var dmg_seen := [false]
                         var flash_cb := func(i: float) -> void: flash_seen[0] = true

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1q4qi1myddpq"
-path="res://.godot/imported/sniper_palette.png-10788696dc54815afc669bac15f0ddce.ctex"
+path.s3tc="res://.godot/imported/sniper_palette.png-10788696dc54815afc669bac15f0ddce.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "507b00d35d0f3012a9e79196c4d862cf"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/jeh3no/sniper_palette.png"
-dest_files=["res://.godot/imported/sniper_palette.png-10788696dc54815afc669bac15f0ddce.ctex"]
+dest_files=["res://.godot/imported/sniper_palette.png-10788696dc54815afc669bac15f0ddce.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

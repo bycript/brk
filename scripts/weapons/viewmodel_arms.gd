@@ -19,8 +19,10 @@ const ARMS_SHADER := preload("res://scripts/weapons/arms_color.gdshader")
 ## manos queden a ~35 cm (pose Idle con brazos extendidos 0.7 m).
 const ARMS_CAM_POS := Vector3(0, -0.26, 0.02)
 const ARMS_CAM_ROT_Y := 180.0
-## Offset del arma respecto al hueso de la mano derecha (valores del demo).
-const GUN_OFFSET := Vector3(-0.026, 0.145, 0.044)
+## Offset del arma respecto al hueso de la mano derecha, medido con probe
+## (v1.6): el pivot del arma esta en la EMPUNADURA (grip), la mano agarra
+## justo ahi: palma + 5 cm a lo largo de los dedos (eje +Y del hueso).
+const GUN_OFFSET := Vector3(0.0, 0.05, 0.01)
 
 var _anim: AnimationPlayer = null
 var _skeleton: Skeleton3D = null

@@ -294,13 +294,13 @@ func server_register_bot(bot_name: String, team: int, difficulty: String) -> int
         return bot_id
 
 
-## Operador aleatorio REAL para bots (soldados de TinyStrike / Magdump).
+## Operador REAL para bots. Por pedido del usuario (v1.6) los bots usan SOLO
+## los operadores estilo RCON (mp_soldier, soldado Magdump): op_ct_recon /
+## op_t_coyote. Los demas siguen en el Locker para el jugador humano.
 func _random_bot_operator(team: int) -> String:
-        var pool: Array = []
-        for op_id in Skins.OPERATORS:
-                var op: Dictionary = Skins.OPERATORS[op_id]
-                if int(op.get("team", 0)) == team and team != 0:
-                        pool.append(op_id)
+        var rcon_ct := ["op_ct_recon"]
+        var rcon_t := ["op_t_coyote"]
+        var pool: Array = rcon_ct if team == Utils.TEAM_CT else rcon_t
         if pool.is_empty():
                 pool = ["male", "female"]
         return str(pool[randi() % pool.size()])

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://lf826jgddph1"
-path="res://.godot/imported/water_manhole_cover_water_manhole_cover_metal-water_manhole_cover_rough.webp-64cda228715b3f6acb5f0a6fe89c7bcd.ctex"
+path.s3tc="res://.godot/imported/water_manhole_cover_water_manhole_cover_metal-water_manhole_cover_rough.webp-64cda228715b3f6acb5f0a6fe89c7bcd.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "dcda6e949c3ed419c420af9be5b8dead"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/real/water_manhole_cover_water_manhole_cover_metal-water_manhole_cover_rough.webp"
-dest_files=["res://.godot/imported/water_manhole_cover_water_manhole_cover_metal-water_manhole_cover_rough.webp-64cda228715b3f6acb5f0a6fe89c7bcd.ctex"]
+dest_files=["res://.godot/imported/water_manhole_cover_water_manhole_cover_metal-water_manhole_cover_rough.webp-64cda228715b3f6acb5f0a6fe89c7bcd.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

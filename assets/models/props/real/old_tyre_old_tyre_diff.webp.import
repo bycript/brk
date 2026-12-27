@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4okpyswa8tgl"
-path="res://.godot/imported/old_tyre_old_tyre_diff.webp-3790c7512a8af50079124217c47d734f.ctex"
+path.s3tc="res://.godot/imported/old_tyre_old_tyre_diff.webp-3790c7512a8af50079124217c47d734f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b25a4418cd38a3b9dfeab85a41a41041"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/real/old_tyre_old_tyre_diff.webp"
-dest_files=["res://.godot/imported/old_tyre_old_tyre_diff.webp-3790c7512a8af50079124217c47d734f.ctex"]
+dest_files=["res://.godot/imported/old_tyre_old_tyre_diff.webp-3790c7512a8af50079124217c47d734f.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

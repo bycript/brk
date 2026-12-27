@@ -24,11 +24,12 @@ const PRELOAD_PATHS := [
         "res://scripts/gameplay/corpse.gd",
         "res://scripts/gameplay/character_model.gd",
 ]
-const MAP_PATHS := [
-        "res://scenes/maps/de_warehouse.tscn",
-        "res://scenes/maps/dm_crossfire.tscn",
-]
-const TIMEOUT := 20.0
+## Los mapas YA NO se precargan al arrancar: cada uno pesa decenas de MB y
+## mantener ambos en RAM (ademas del bloqueo de load_threaded_get al cerrar)
+## llevaba a PCs de bajos recursos al limite (crasheos). Se cargan on-demand
+## con la pantalla de carga de partida (SceneLoader).
+const MAP_PATHS := []
+const TIMEOUT := 12.0
 
 var _status: Label = null
 var _bar: ProgressBar = null
@@ -123,8 +124,13 @@ func _go_menu() -> void:
         _switching = true
         _status.text = TranslationServer.translate("LOADING_READY")
         _bar.value = 1.0
-        # Traer los recursos ya cargados al cache (evita tirones al entrar).
+        # Recoger SOLO los recursos cuya carga asincrona ya termino.
+        # load_threaded_get sobre un recurso aun EN PROGRESO BLOQUEA el hilo
+        # principal (pantalla de carga congelada en PCs lentos).
         for p in _requested():
+                var st := ResourceLoader.load_threaded_get_status(p)
+                if st != ResourceLoader.THREAD_LOAD_LOADED:
+                        continue
                 var res := ResourceLoader.load_threaded_get(p)
                 if res == null:
                         print("[Loading] aviso: no se pudo precargar ", p)

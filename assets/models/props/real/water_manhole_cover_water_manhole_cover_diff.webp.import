@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dc82yt2dr6bef"
-path="res://.godot/imported/water_manhole_cover_water_manhole_cover_diff.webp-30ec270616a28f44e3238b2c9e0b51a2.ctex"
+path.s3tc="res://.godot/imported/water_manhole_cover_water_manhole_cover_diff.webp-30ec270616a28f44e3238b2c9e0b51a2.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4b1ff9d3c3f073f3d077934cedb5a329"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/real/water_manhole_cover_water_manhole_cover_diff.webp"
-dest_files=["res://.godot/imported/water_manhole_cover_water_manhole_cover_diff.webp-30ec270616a28f44e3238b2c9e0b51a2.ctex"]
+dest_files=["res://.godot/imported/water_manhole_cover_water_manhole_cover_diff.webp-30ec270616a28f44e3238b2c9e0b51a2.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6v1k2h18wbvy"
-path="res://.godot/imported/street_lamp_01_street_lamp_01_metal-street_lamp_01_rough.webp-bf95c9b29fcbaab5db2fbabaebcb3330.ctex"
+path.s3tc="res://.godot/imported/street_lamp_01_street_lamp_01_metal-street_lamp_01_rough.webp-bf95c9b29fcbaab5db2fbabaebcb3330.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "68b761f66b8c0be9f64faf6aee9c6ccb"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/real/street_lamp_01_street_lamp_01_metal-street_lamp_01_rough.webp"
-dest_files=["res://.godot/imported/street_lamp_01_street_lamp_01_metal-street_lamp_01_rough.webp-bf95c9b29fcbaab5db2fbabaebcb3330.ctex"]
+dest_files=["res://.godot/imported/street_lamp_01_street_lamp_01_metal-street_lamp_01_rough.webp-bf95c9b29fcbaab5db2fbabaebcb3330.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

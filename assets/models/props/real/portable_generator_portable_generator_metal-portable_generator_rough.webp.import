@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://mv37bjxdl3dm"
-path="res://.godot/imported/portable_generator_portable_generator_metal-portable_generator_rough.webp-88ff6aca7d81d080844646a8e3c9ba04.ctex"
+path.s3tc="res://.godot/imported/portable_generator_portable_generator_metal-portable_generator_rough.webp-88ff6aca7d81d080844646a8e3c9ba04.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5718456703a18c6ad8a28d9b6f5650da"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/real/portable_generator_portable_generator_metal-portable_generator_rough.webp"
-dest_files=["res://.godot/imported/portable_generator_portable_generator_metal-portable_generator_rough.webp-88ff6aca7d81d080844646a8e3c9ba04.ctex"]
+dest_files=["res://.godot/imported/portable_generator_portable_generator_metal-portable_generator_rough.webp-88ff6aca7d81d080844646a8e3c9ba04.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

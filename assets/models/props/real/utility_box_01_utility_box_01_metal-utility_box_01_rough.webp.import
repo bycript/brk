@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4y86w4asbyd8"
-path="res://.godot/imported/utility_box_01_utility_box_01_metal-utility_box_01_rough.webp-b24858d2364e49e8ace0c576ae075f31.ctex"
+path.s3tc="res://.godot/imported/utility_box_01_utility_box_01_metal-utility_box_01_rough.webp-b24858d2364e49e8ace0c576ae075f31.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3eebaa3e98112beaa37b09cc81533d4d"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/real/utility_box_01_utility_box_01_metal-utility_box_01_rough.webp"
-dest_files=["res://.godot/imported/utility_box_01_utility_box_01_metal-utility_box_01_rough.webp-b24858d2364e49e8ace0c576ae075f31.ctex"]
+dest_files=["res://.godot/imported/utility_box_01_utility_box_01_metal-utility_box_01_rough.webp-b24858d2364e49e8ace0c576ae075f31.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

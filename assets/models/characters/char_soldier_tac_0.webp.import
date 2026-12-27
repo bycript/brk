@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ersoomom1a1w"
-path="res://.godot/imported/char_soldier_tac_0.webp-a73babfcd7bd689edd973dbeb49ab8ae.ctex"
+path.s3tc="res://.godot/imported/char_soldier_tac_0.webp-a73babfcd7bd689edd973dbeb49ab8ae.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5ca44f29a1de5269adcd8937bb10877b"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/characters/char_soldier_tac_0.webp"
-dest_files=["res://.godot/imported/char_soldier_tac_0.webp-a73babfcd7bd689edd973dbeb49ab8ae.ctex"]
+dest_files=["res://.godot/imported/char_soldier_tac_0.webp-a73babfcd7bd689edd973dbeb49ab8ae.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

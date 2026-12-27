@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1fufkljwxjwy"
-path="res://.godot/imported/exterior_aircon_unit_exterior_aircon_unit_02_diff-exterior_aircon_unit_01_opacity.webp-7e5ecd93b5b83b76cda3185d01cfabe0.ctex"
+path.s3tc="res://.godot/imported/exterior_aircon_unit_exterior_aircon_unit_02_diff-exterior_aircon_unit_01_opacity.webp-7e5ecd93b5b83b76cda3185d01cfabe0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a766764002f5b8e73a842a3cbb6a31c4"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/real/exterior_aircon_unit_exterior_aircon_unit_02_diff-exterior_aircon_unit_01_opacity.webp"
-dest_files=["res://.godot/imported/exterior_aircon_unit_exterior_aircon_unit_02_diff-exterior_aircon_unit_01_opacity.webp-7e5ecd93b5b83b76cda3185d01cfabe0.ctex"]
+dest_files=["res://.godot/imported/exterior_aircon_unit_exterior_aircon_unit_02_diff-exterior_aircon_unit_01_opacity.webp-7e5ecd93b5b83b76cda3185d01cfabe0.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

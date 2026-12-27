@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5b6d43gra5y6"
-path="res://.godot/imported/cement_bag_cement_bag_nor_gl.webp-30b413ab6c5cf10151e5bf8797f6bb59.ctex"
+path.s3tc="res://.godot/imported/cement_bag_cement_bag_nor_gl.webp-30b413ab6c5cf10151e5bf8797f6bb59.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9d0b2bd9ce751319460691cbf9468769"
@@ -14,18 +15,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/real/cement_bag_cement_bag_nor_gl.webp"
-dest_files=["res://.godot/imported/cement_bag_cement_bag_nor_gl.webp-30b413ab6c5cf10151e5bf8797f6bb59.ctex"]
+dest_files=["res://.godot/imported/cement_bag_cement_bag_nor_gl.webp-30b413ab6c5cf10151e5bf8797f6bb59.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

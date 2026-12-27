@@ -23,6 +23,16 @@ const OPERATORS := {
 		"team": Utils.TEAM_T, "key": "OP_T_COYOTE"},
 	"op_t_kilo": {"model": "female", "skin": "desert",
 		"team": Utils.TEAM_T, "key": "OP_T_KILO"},
+	# Operadores estilizados KayKit (CC0, rig propio con 76 animaciones):
+	# look tipo "Fortnite" pedido por el usuario (colores planos, low poly).
+	"op_ct_knight": {"model": "kaykit_knight", "skin": "default",
+		"team": Utils.TEAM_CT, "key": "OP_CT_KNIGHT"},
+	"op_ct_rogue": {"model": "kaykit_rogue", "skin": "navy",
+		"team": Utils.TEAM_CT, "key": "OP_CT_ROGUE"},
+	"op_t_barbarian": {"model": "kaykit_barbarian", "skin": "desert",
+		"team": Utils.TEAM_T, "key": "OP_T_BARBARIAN"},
+	"op_t_mage": {"model": "kaykit_mage", "skin": "default",
+		"team": Utils.TEAM_T, "key": "OP_T_MAGE"},
 	# Compatibilidad: ids clasicos del Locker siguen disponibles.
 	"male": {"model": "male", "skin": "default",
 		"team": 0, "key": "CHAR_MALE"},

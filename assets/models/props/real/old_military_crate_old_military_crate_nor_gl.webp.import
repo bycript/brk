@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cgf8s3wcxrsoy"
-path="res://.godot/imported/old_military_crate_old_military_crate_nor_gl.webp-517b65e1ccf0cc15cba8fbfe876161d1.ctex"
+path.s3tc="res://.godot/imported/old_military_crate_old_military_crate_nor_gl.webp-517b65e1ccf0cc15cba8fbfe876161d1.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ae8f9edfb07ce2db93998d99083427e7"
@@ -14,18 +15,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/real/old_military_crate_old_military_crate_nor_gl.webp"
-dest_files=["res://.godot/imported/old_military_crate_old_military_crate_nor_gl.webp-517b65e1ccf0cc15cba8fbfe876161d1.ctex"]
+dest_files=["res://.godot/imported/old_military_crate_old_military_crate_nor_gl.webp-517b65e1ccf0cc15cba8fbfe876161d1.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

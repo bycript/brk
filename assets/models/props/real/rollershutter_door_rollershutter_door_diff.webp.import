@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c11040vbrrvcw"
-path="res://.godot/imported/rollershutter_door_rollershutter_door_diff.webp-cf541ec05a11ae97116a67b7e35d15c4.ctex"
+path.s3tc="res://.godot/imported/rollershutter_door_rollershutter_door_diff.webp-cf541ec05a11ae97116a67b7e35d15c4.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ef0164d50a1bdde9841e60f0b8b9f4c6"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/real/rollershutter_door_rollershutter_door_diff.webp"
-dest_files=["res://.godot/imported/rollershutter_door_rollershutter_door_diff.webp-cf541ec05a11ae97116a67b7e35d15c4.ctex"]
+dest_files=["res://.godot/imported/rollershutter_door_rollershutter_door_diff.webp-cf541ec05a11ae97116a67b7e35d15c4.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

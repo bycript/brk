@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://y4qmusvmpg3d"
-path="res://.godot/imported/uh60_6.webp-6439580c09898ac0c5112dcc7a85dd45.ctex"
+path.s3tc="res://.godot/imported/uh60_6.webp-6439580c09898ac0c5112dcc7a85dd45.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "96c20faf1f179e762e56775c9c36a4e4"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/real/uh60_6.webp"
-dest_files=["res://.godot/imported/uh60_6.webp-6439580c09898ac0c5112dcc7a85dd45.ctex"]
+dest_files=["res://.godot/imported/uh60_6.webp-6439580c09898ac0c5112dcc7a85dd45.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

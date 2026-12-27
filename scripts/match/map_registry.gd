@@ -25,6 +25,16 @@ const MAPS := {
                 "key": "MAP_AIM_RANGE",
                 "mode": Utils.MODE_DEATHMATCH,
         },
+        "de_oasis": {
+                "scene": "res://scenes/maps/de_oasis.tscn",
+                "key": "MAP_DE_OASIS",
+                "mode": Utils.MODE_BOMB,
+        },
+        "dm_sandstorm": {
+                "scene": "res://scenes/maps/dm_sandstorm.tscn",
+                "key": "MAP_DM_SANDSTORM",
+                "mode": Utils.MODE_DEATHMATCH,
+        },
 }
 
 const DEFAULT_MAP := "de_warehouse"

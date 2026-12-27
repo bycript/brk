@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xeh0ntjttm4r"
-path="res://.godot/imported/wp_ak47_ak47_laminated_wood_base_color.webp-97d46ff2d7cc9bafb73a40b3b1c85106.ctex"
+path.s3tc="res://.godot/imported/wp_ak47_ak47_laminated_wood_base_color.webp-97d46ff2d7cc9bafb73a40b3b1c85106.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a3f51ffbd9aa5de5c7cba03c083ab5aa"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/wp/wp_ak47_ak47_laminated_wood_base_color.webp"
-dest_files=["res://.godot/imported/wp_ak47_ak47_laminated_wood_base_color.webp-97d46ff2d7cc9bafb73a40b3b1c85106.ctex"]
+dest_files=["res://.godot/imported/wp_ak47_ak47_laminated_wood_base_color.webp-97d46ff2d7cc9bafb73a40b3b1c85106.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

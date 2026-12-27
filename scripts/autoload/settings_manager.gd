@@ -80,7 +80,7 @@ func set_crosshair(prop: String, value) -> void:
         settings_changed.emit()
 
 ## Elecciones visuales del jugador (Locker).
-var character_id := "op_ct_sgt"
+var character_id := "op_ct_recon"
 var skin_character := "default"
 var skin_rifle := "rifle_default"
 var skin_pistol := "pistol_default"
@@ -277,7 +277,7 @@ func _load_settings() -> void:
         sfx_volume = float(cfg.get_value("audio", "sfx_volume", 0.8))
         player_name = str(cfg.get_value("profile", "player_name", "Player"))
         admin_token = str(cfg.get_value("profile", "admin_token", ""))
-        character_id = str(cfg.get_value("locker", "character_id", "op_ct_sgt"))
+        character_id = str(cfg.get_value("locker", "character_id", "op_ct_recon"))
         skin_character = str(cfg.get_value("locker", "skin_character", "default"))
         skin_rifle = str(cfg.get_value("locker", "skin_rifle", "rifle_default"))
         skin_pistol = str(cfg.get_value("locker", "skin_pistol", "pistol_default"))

@@ -90,7 +90,6 @@ func _build_layer(st: Dictionary, tex: Texture2D) -> CPUParticles3D:
         mat.albedo_color = Color(tone * 0.9, tone * 0.9, tone * 0.95, float(st["alpha"]))
         if tex != null:
                 mat.albedo_texture = tex
-        mat.noise_scale = 0.4
         parts.material_override = mat
         _mats.append(mat)
         add_child(parts)

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1ypmabgsmsyc"
-path="res://.godot/imported/wp_m4a1_M4A1_Metallic-M4A1_Roughness.webp-ca5d9a6b54bf91f02e5665c191e25ded.ctex"
+path.s3tc="res://.godot/imported/wp_m4a1_M4A1_Metallic-M4A1_Roughness.webp-ca5d9a6b54bf91f02e5665c191e25ded.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "67926c69c63a183e01e1a35c3dc6317f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/wp/wp_m4a1_M4A1_Metallic-M4A1_Roughness.webp"
-dest_files=["res://.godot/imported/wp_m4a1_M4A1_Metallic-M4A1_Roughness.webp-ca5d9a6b54bf91f02e5665c191e25ded.ctex"]
+dest_files=["res://.godot/imported/wp_m4a1_M4A1_Metallic-M4A1_Roughness.webp-ca5d9a6b54bf91f02e5665c191e25ded.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

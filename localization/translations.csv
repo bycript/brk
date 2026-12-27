@@ -217,3 +217,9 @@ SKIN_GRENADE_DEFAULT,Grenade Factory,Granada Fabrica,Granada Fabrica
 SKIN_GRENADE_BLACK,Grenade Night Ops,Granada Night Ops,Granada Night Ops
 SKIN_GRENADE_DESERT,Grenade Desert,Granada Desierto,Granada Deserto
 SKIN_GRENADE_URBAN,Grenade Urban,Granada Urbana,Granada Urbana
+OP_CT_KNIGHT,Knight "Aegis" (CT),Knight "Aegis" (CT),Knight "Aegis" (CT)
+OP_CT_ROGUE,Rogue "Shade" (CT),Rogue "Shade" (CT),Rogue "Shade" (CT)
+OP_T_BARBARIAN,Barbarian "Rust" (T),Barbarian "Rust" (T),Barbarian "Rust" (T)
+OP_T_MAGE,Mage "Volt" (T),Mage "Volt" (T),Mage "Volt" (T)
+MAP_DE_OASIS,Defusal: Oasis,Defuse: Oasis,Defuse: Oasis
+MAP_DM_SANDSTORM,Deathmatch: Sandstorm,Deathmatch: Sandstorm,Deathmatch: Sandstorm

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7etat28vlqd6"
-path="res://.godot/imported/shotgun_palette.png-aa5dd74a1380d006fb3e7e4e993914b7.ctex"
+path.s3tc="res://.godot/imported/shotgun_palette.png-aa5dd74a1380d006fb3e7e4e993914b7.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "507b00d35d0f3012a9e79196c4d862cf"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/jeh3no/shotgun_palette.png"
-dest_files=["res://.godot/imported/shotgun_palette.png-aa5dd74a1380d006fb3e7e4e993914b7.ctex"]
+dest_files=["res://.godot/imported/shotgun_palette.png-aa5dd74a1380d006fb3e7e4e993914b7.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

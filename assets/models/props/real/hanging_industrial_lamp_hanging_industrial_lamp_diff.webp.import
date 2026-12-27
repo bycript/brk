@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqyhw2lk7v2hv"
-path="res://.godot/imported/hanging_industrial_lamp_hanging_industrial_lamp_diff.webp-ead86c151e61c46616ea9896b9f4701b.ctex"
+path.s3tc="res://.godot/imported/hanging_industrial_lamp_hanging_industrial_lamp_diff.webp-ead86c151e61c46616ea9896b9f4701b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d79c532325fa7b8f553a90c34b4f8736"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/real/hanging_industrial_lamp_hanging_industrial_lamp_diff.webp"
-dest_files=["res://.godot/imported/hanging_industrial_lamp_hanging_industrial_lamp_diff.webp-ead86c151e61c46616ea9896b9f4701b.ctex"]
+dest_files=["res://.godot/imported/hanging_industrial_lamp_hanging_industrial_lamp_diff.webp-ead86c151e61c46616ea9896b9f4701b.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

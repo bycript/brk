@@ -140,10 +140,22 @@ func _process(delta: float) -> void:
                 var st := ResourceLoader.load_threaded_get_status(_target_path)
                 match st:
                         ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+                                # El ESTADO que devuelve load_threaded_get_status es
+                                # un enum (0 = in progress): la barra debe leer el
+                                # ARRAY de progreso que llena por referencia. Antes
+                                # se mostraba el enum y la barra quedaba clavada en
+                                # 2% toda la carga (bug "pantalla de carga bugueada").
                                 var arr := []
-                                var prog := ResourceLoader.load_threaded_get_status(
+                                ResourceLoader.load_threaded_get_status(
                                                 _target_path, arr)
-                                _bar.value = clampf(float(prog), 0.02, 0.98)
+                                if arr.size() > 0:
+                                        var p := float(arr[0])
+                                        if arr.size() > 1:
+                                                var acc := 0.0
+                                                for q in arr:
+                                                        acc += float(q)
+                                                        p = acc / float(arr.size())
+                                        _bar.value = clampf(p, 0.02, 0.98)
                         ResourceLoader.THREAD_LOAD_LOADED:
                                 _loaded_res = ResourceLoader.load_threaded_get(_target_path)
                                 _bar.value = 1.0

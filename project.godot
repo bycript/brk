@@ -14,6 +14,7 @@ config/name="Broke Strike"
 config/description="Shooter tactico multijugador estilo CS 1.6 modernizado. Optimizado para PCs de bajos recursos (GL Compatibility)."
 run/main_scene="res://scenes/ui/loading_screen.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
+run/max_fps=60.0
 boot_splash/bg_color=Color(0.043, 0.043, 0.047, 1)
 boot_splash/stretch_mode=0
 boot_splash/image="res://assets/ui/logo_broke_strike.png"
@@ -32,6 +33,8 @@ PluginManager="*res://scripts/autoload/plugin_manager.gd"
 Bootstrap="*res://scripts/autoload/bootstrap.gd"
 
 [display]
+
+window/vsync/vsync_mode=1
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
