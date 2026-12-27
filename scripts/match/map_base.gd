@@ -34,9 +34,106 @@ func _ready() -> void:
         GameEvents.match_manager = null
         _collect()
         _apply_environment()
+        _apply_pbr_materials()
         call_deferred("_build_nav_graph")
         call_deferred("_bake_navmesh")
         call_deferred("_create_match_manager")
+
+
+## ------------------------------------------------------------------ materiales PBR
+## Reemplaza los materiales planos por PBR realista (albedo + normal +
+## roughness, CC0 de Poly Haven, 1K comprimido). La asignacion es por nombre
+## de nodo: Floor/Wall/Crate/Container/Platform/etc. Triplanar para que los
+## CSGBox de cualquier tamano mantengan la misma densidad de textura.
+const PBR_DIR := "res://assets/textures/pbr/"
+const PBR_SETS := {
+        "floor": "concrete_floor_painted",
+        "wall": "concrete_block_wall_02",
+        "wood": "wood_planks_dirt",
+        "metal": "corrugated_iron_02",
+        "shutter": "painted_metal_shutter",
+        "rust": "green_metal_rust",
+        "asphalt": "asphalt_floor",
+        "site": "chipped_concrete",
+        "plywood": "plywood",
+        "steel": "rusty_metal_02",
+}
+
+var _pbr_cache := {}
+
+
+func _pbr_material(set_id: String, tint: Color = Color(1, 1, 1), metal := 0.0) -> StandardMaterial3D:
+        var key := "%s_%s_%.2f" % [set_id, tint.to_html(), metal]
+        if _pbr_cache.has(key):
+                return _pbr_cache[key]
+        var base := str(PBR_SETS.get(set_id, PBR_SETS["floor"]))
+        var m := StandardMaterial3D.new()
+        var diff := load(PBR_DIR + base + "_diff_1k.jpg")
+        if diff != null:
+                m.albedo_texture = diff
+        var nor := load(PBR_DIR + base + "_nor_gl_1k.jpg")
+        if nor != null:
+                m.normal_enabled = true
+                m.normal_scale = 1.0
+                m.normal_texture = nor
+        var rough := load(PBR_DIR + base + "_rough_1k.jpg")
+        if rough != null:
+                m.roughness_texture = rough
+        else:
+                m.roughness = 0.9
+        m.albedo_color = tint
+        m.metallic = metal
+        # Triplanar mundial: los CSGBox grandes tilean sin estirarse.
+        m.uv1_triplanar = true
+        m.uv1_scale = Vector3(0.42, 0.42, 0.42)
+        m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+        _pbr_cache[key] = m
+        return m
+
+
+func _apply_pbr_materials() -> void:
+        _apply_pbr_recursive(self)
+
+
+func _apply_pbr_recursive(node: Node) -> void:
+        if node is CSGPrimitive3D or node is MeshInstance3D:
+                var node_name := str(node.name)
+                var lname := node_name.to_lower()
+                var mat: StandardMaterial3D = null
+                if lname.contains("crate") or lname.contains("box") or lname.contains("caja"):
+                        mat = _pbr_material("wood")
+                elif lname.contains("container") or lname.contains("contened"):
+                        mat = _pbr_material("metal", Color(1, 1, 1), 0.35)
+                elif lname.contains("shutter") or lname.contains("door"):
+                        mat = _pbr_material("shutter", Color(1, 1, 1), 0.25)
+                elif lname.contains("rust") or lname.contains("pipe") or lname.contains("tuber"):
+                        mat = _pbr_material("rust", Color(1, 1, 1), 0.4)
+                elif lname.contains("asphalt") or lname.contains("street"):
+                        mat = _pbr_material("asphalt")
+                elif lname.contains("site") or lname.contains("sitio"):
+                        # Sitios de bomba: concreto desgastado con tinte leve por sitio.
+                        var tint := Color(1, 1, 1)
+                        if lname.contains("a"):
+                                tint = Color(1.0, 0.93, 0.86)
+                        elif lname.contains("b"):
+                                tint = Color(0.87, 0.94, 1.0)
+                        mat = _pbr_material("site", tint)
+                elif lname.contains("platform") or lname.contains("catwalk") or lname.contains("steel"):
+                        mat = _pbr_material("steel", Color(1, 1, 1), 0.45)
+                elif lname.contains("floor") or lname.contains("piso") or lname.contains("ground"):
+                        mat = _pbr_material("floor")
+                elif lname.contains("wall") or lname.contains("pared") or lname.contains("ramp"):
+                        mat = _pbr_material("wall")
+                elif lname.contains("block") or lname.contains("column") or lname.contains("pillar"):
+                        mat = _pbr_material("wall", Color(0.92, 0.92, 0.94))
+                if mat != null:
+                        if node is CSGPrimitive3D:
+                                # Los CSG no heredan material_override: usar .material.
+                                (node as CSGPrimitive3D).material = mat
+                        else:
+                                (node as GeometryInstance3D).material_override = mat
+        for c in node.get_children():
+                _apply_pbr_recursive(c)
 
 
 ## Intenta hornear el NavigationMesh del mapa (los CSG no siempre aportan
@@ -73,6 +170,26 @@ func _apply_environment() -> void:
                 if SettingsManager.low_graphics:
                         l.shadow_enabled = false
                         l.light_energy *= 1.15
+                else:
+                        # Sombras suaves de bajo coste para el look CS:GO.
+                        (l as DirectionalLight3D).directional_shadow_max_distance = 60.0
+        # Atmosfera realista liviana: tonemap filmico + niebla sutil + ambiente
+        # de cielo. Todo soportado por GL Compatibility sin caida de FPS.
+        var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
+        if we != null and we.environment != null:
+                var env := we.environment as Environment
+                env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+                env.tonemap_exposure = 1.0
+                env.fog_enabled = true
+                env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+                env.fog_density = 0.007
+                env.fog_light_color = Color(0.75, 0.78, 0.82)
+                env.fog_sky_affect = 0.0
+                if SettingsManager.low_graphics:
+                        env.fog_density = 0.008
+                env.adjustment_enabled = true
+                env.adjustment_contrast = 1.05
+                env.adjustment_saturation = 0.96
 
 
 func _find_lights(node: Node, out: Array) -> void:

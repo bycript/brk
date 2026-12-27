@@ -456,7 +456,7 @@ func _show_page(page: String) -> void:
         _page_panel.visible = true
         var titles := {
                 "offline": "OFFLINE_TITLE", "join": "JOIN_TITLE", "create": "CREATE_TITLE",
-                "locker": "LOCKER_TITLE", "settings": "SET_TITLE",
+                "locker": "LOCKER_TITLE", "settings": "SET_TITLE", "crosshair": "CROSS_TITLE",
         }
         _page_title.text = TranslationServer.translate(str(titles.get(page, "")))
         var inner: Control = null
@@ -471,6 +471,8 @@ func _show_page(page: String) -> void:
                         inner = _page_locker()
                 "settings":
                         inner = _page_settings()
+                "crosshair":
+                        inner = _page_crosshair()
         if inner != null:
                 _page_root.add_child(inner)
                 var scroll := ScrollContainer.new()
@@ -872,6 +874,13 @@ func _page_settings() -> Control:
         low_g.toggled.connect(func(v: bool) -> void: SettingsManager.set_low_graphics(v))
         vbox.add_child(_field_row("SET_LOW_GRAPHICS", low_g))
 
+        # Editor de mirilla (Settings > Crosshair) con vista previa en vivo.
+        var cross_btn := Button.new()
+        cross_btn.text = TranslationServer.translate("SET_CROSSHAIR_EDITOR")
+        _style_field_button(cross_btn)
+        cross_btn.pressed.connect(func() -> void: _show_page("crosshair"))
+        vbox.add_child(_field_row("SET_CROSSHAIR_SECTION", cross_btn))
+
         var name_edit := LineEdit.new()
         name_edit.text = SettingsManager.player_name
         name_edit.max_length = 16
@@ -902,6 +911,112 @@ func _page_settings() -> Control:
         )
         vbox.add_child(save)
         return vbox
+
+
+## ------------------------------------------------------------------ editor de mirilla
+## Settings > Crosshair: presets estilo CS:GO con vista previa en vivo y
+## controles de color, tamano, grosor, hueco, punto, contorno y modo dinamico.
+func _page_crosshair() -> Control:
+        var vbox := VBoxContainer.new()
+        vbox.add_theme_constant_override("separation", 10)
+        vbox.custom_minimum_size = Vector2(620, 0)
+
+        # Vista previa en vivo (fondo oscuro con la mira centrada).
+        var preview_wrap := PanelContainer.new()
+        var pstyle := StyleBoxFlat.new()
+        pstyle.bg_color = Color(0.1, 0.1, 0.12)
+        pstyle.set_corner_radius_all(6)
+        pstyle.content_margin_left = 8.0
+        pstyle.content_margin_right = 8.0
+        pstyle.content_margin_top = 8.0
+        pstyle.content_margin_bottom = 8.0
+        preview_wrap.add_theme_stylebox_override("panel", pstyle)
+        var preview := preload("res://scripts/ui/crosshair_preview.gd").new()
+        preview.custom_minimum_size = Vector2(0, 240)
+        preview_wrap.add_child(preview)
+        vbox.add_child(preview_wrap)
+
+        # Presets.
+        var preset_ob := OptionButton.new()
+        var presets := ["dynamic", "dot", "cross", "tshape"]
+        for p in presets:
+                preset_ob.add_item(TranslationServer.translate("CROSS_PRESET_" + str(p).to_upper()))
+        preset_ob.select(presets.find(SettingsManager.cross_preset) if presets.has(SettingsManager.cross_preset) else 0)
+        preset_ob.item_selected.connect(func(idx: int) -> void:
+                SettingsManager.apply_crosshair_preset(str(presets[idx]))
+                _show_page("crosshair")
+        )
+        vbox.add_child(_field_row("CROSS_PRESET", preset_ob))
+
+        # Color (con swatches rapidos + picker completo).
+        var color_row := HBoxContainer.new()
+        color_row.add_theme_constant_override("separation", 8)
+        var colors := [Color(0.32, 0.98, 0.4), Color(0.2, 0.9, 1.0), Color(1.0, 0.3, 0.25),
+                        Color(1.0, 0.95, 0.3), Color(1.0, 1.0, 1.0), Color(1.0, 0.5, 0.95)]
+        for ccol in colors:
+                var sw := Button.new()
+                sw.custom_minimum_size = Vector2(34, 30)
+                var sb := StyleBoxFlat.new()
+                sb.bg_color = ccol
+                sb.set_corner_radius_all(4)
+                sb.border_color = Color(1, 1, 1, 0.25)
+                sb.set_border_width_all(1)
+                sw.add_theme_stylebox_override("normal", sb)
+                sw.pressed.connect(func() -> void:
+                        SettingsManager.set_crosshair("color", ccol)
+                )
+                color_row.add_child(sw)
+        var picker := ColorPickerButton.new()
+        picker.color = SettingsManager.cross_color
+        picker.custom_minimum_size = Vector2(56, 30)
+        picker.color_changed.connect(func(cc: Color) -> void:
+                SettingsManager.set_crosshair("color", cc)
+        )
+        color_row.add_child(picker)
+        vbox.add_child(_field_row("CROSS_COLOR", color_row))
+
+        # Tamano / grosor / hueco.
+        var size_s := _cross_slider(0.0, 16.0, SettingsManager.cross_size, "size")
+        vbox.add_child(_field_row("CROSS_SIZE", size_s))
+        var thick_s := _cross_slider(1.0, 4.0, SettingsManager.cross_thickness, "thickness")
+        vbox.add_child(_field_row("CROSS_THICKNESS", thick_s))
+        var gap_s := _cross_slider(0.0, 14.0, SettingsManager.cross_gap, "gap")
+        vbox.add_child(_field_row("CROSS_GAP", gap_s))
+
+        # Punto central / contorno / dinamica.
+        var dot_c := CheckButton.new()
+        dot_c.button_pressed = SettingsManager.cross_dot
+        dot_c.toggled.connect(func(v: bool) -> void: SettingsManager.set_crosshair("dot", v))
+        vbox.add_child(_field_row("CROSS_DOT", dot_c))
+        var out_c := CheckButton.new()
+        out_c.button_pressed = SettingsManager.cross_outline
+        out_c.toggled.connect(func(v: bool) -> void: SettingsManager.set_crosshair("outline", v))
+        vbox.add_child(_field_row("CROSS_OUTLINE", out_c))
+        var dyn_c := CheckButton.new()
+        dyn_c.button_pressed = SettingsManager.cross_dynamic
+        dyn_c.toggled.connect(func(v: bool) -> void: SettingsManager.set_crosshair("dynamic", v))
+        vbox.add_child(_field_row("CROSS_DYNAMIC", dyn_c))
+
+        # Volver a Settings.
+        var back := Button.new()
+        back.text = TranslationServer.translate("COMMON_BACK")
+        _style_field_button(back)
+        back.pressed.connect(func() -> void: _show_page("settings"))
+        vbox.add_child(back)
+        return vbox
+
+
+func _cross_slider(min_v: float, max_v: float, value: float, prop: String) -> HSlider:
+        var s := HSlider.new()
+        s.min_value = min_v
+        s.max_value = max_v
+        s.step = 0.5
+        s.value = value
+        s.custom_minimum_size = Vector2(0, 24)
+        s.value_changed.connect(func(v: float) -> void:
+                SettingsManager.set_crosshair(prop, v)
+        )
+        return s
 
 
 ## ------------------------------------------------------------------ textos

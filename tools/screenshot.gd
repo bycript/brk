@@ -36,12 +36,30 @@ func _initialize() -> void:
                         _scene_weapons()
                 "menu":
                         change_scene_to_file("res://scenes/ui/main_menu.tscn")
+                "menu_crosshair":
+                        change_scene_to_file("res://scenes/ui/main_menu.tscn")
                 "loading":
                         change_scene_to_file("res://scenes/ui/loading_screen.tscn")
                 "map_warehouse":
                         change_scene_to_file("res://scenes/maps/de_warehouse.tscn")
                 "map_crossfire":
                         change_scene_to_file("res://scenes/maps/dm_crossfire.tscn")
+                "map_warehouse_top":
+                        change_scene_to_file("res://scenes/maps/de_warehouse.tscn")
+                "map_crossfire_top":
+                        change_scene_to_file("res://scenes/maps/dm_crossfire.tscn")
+                "viewmodel_rifle":
+                        _scene_viewmodel("rifle")
+                "viewmodel_sniper":
+                        _scene_viewmodel("sniper")
+                "viewmodel_pistol":
+                        _scene_viewmodel("pistol")
+                "viewmodel_knife":
+                        _scene_viewmodel("knife")
+                "viewmodel_grenade":
+                        _scene_viewmodel("grenade")
+                "weapon_only":
+                        _scene_weapon_only()
 
 
 func _scene_character(path: String, anim: String) -> void:
@@ -138,9 +156,181 @@ func _scene_weapons() -> void:
         cam.current = true
 
 
+## Solo el arma GLB nueva (sin brazos) para verificar modelo/materiales.
+func _scene_weapon_only() -> void:
+        var scene_root := Node3D.new()
+        root.add_child(scene_root)
+        var we := WorldEnvironment.new()
+        var env := Environment.new()
+        env.background_mode = Environment.BG_COLOR
+        env.background_color = Color(0.22, 0.24, 0.27)
+        env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+        env.ambient_light_color = Color(0.8, 0.8, 0.85)
+        env.ambient_light_energy = 0.9
+        we.environment = env
+        scene_root.add_child(we)
+        var sun := DirectionalLight3D.new()
+        sun.rotation_degrees = Vector3(-40, 30, 0)
+        scene_root.add_child(sun)
+        var paths := {
+                "rifle": "res://assets/models/weapons/weapon_rifle_new.glb",
+                "sniper": "res://assets/models/weapons/weapon_sniper_new.glb",
+                "pistol": "res://assets/models/weapons/weapon_pistol_new.glb",
+        }
+        var i := 0
+        for k in paths:
+                var m: Node3D = load(paths[k]).instantiate()
+                scene_root.add_child(m)
+                m.position = Vector3(-1.6 + i * 1.6, 0.6, 0)
+                var aabb := AABB(Vector3(-0.3, -0.3, -0.3), Vector3(0.6, 0.6, 0.6))
+                var first := true
+                for mi in _find_meshes(m):
+                        if first:
+                                aabb = mi.get_aabb()
+                                first = false
+                        else:
+                                aabb = aabb.merge(mi.get_aabb())
+                print("[shot] %s aabb=%s tam=%s" % [k, str(aabb), str(aabb.size)])
+                i += 1
+        var cam := Camera3D.new()
+        scene_root.add_child(cam)
+        cam.position = Vector3(0, 0.9, 3.6)
+        cam.look_at(Vector3(0, 0.5, 0))
+        cam.current = true
+
+
+## Gizmo de ejes en el punto del viewmodel (X roja, Y verde, Z azul).
+func _add_axes(parent: Node3D, pos: Vector3) -> void:
+        var holder := Node3D.new()
+        parent.add_child(holder)
+        holder.position = pos
+        var defs := [[Color(1, 0.2, 0.2), Vector3(0.12, 0.02, 0.02), Vector3(0.06, 0, 0)],
+                [Color(0.2, 1, 0.2), Vector3(0.02, 0.12, 0.02), Vector3(0, 0.06, 0)],
+                [Color(0.25, 0.4, 1.0), Vector3(0.02, 0.02, 0.12), Vector3(0, 0, 0.06)]]
+        for d in defs:
+                var mi := MeshInstance3D.new()
+                var bm := BoxMesh.new()
+                bm.size = d[1]
+                mi.mesh = bm
+                var m := StandardMaterial3D.new()
+                m.albedo_color = d[0]
+                m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+                mi.material_override = m
+                mi.position = d[2]
+                holder.add_child(mi)
+
+
+## Granada en mano para el modo screenshot (espera a que el rig este ready).
+func _attach_grenade_shot(arms: ViewModelArms) -> void:
+        await create_timer(0.25).timeout
+        var slot: Node3D = arms.gun_slot()
+        if slot == null:
+                print("[shot] grenade slot null")
+                return
+        var holder := Node3D.new()
+        slot.add_child(holder)
+        holder.position = Vector3(0.0, 0.12, 0.08)
+        var inst: Node3D = load("res://assets/models/weapons/grenade_he.glb").instantiate()
+        inst.scale = Vector3.ONE * 1.6
+        holder.add_child(inst)
+
+
+## Viewmodel realista: camara + weapon node con brazos fps_arms (igual que
+## en partida) para verificar el agarre y la alineacion de cada arma.
+class DummyPlayer:
+        extends Node3D
+        var is_local: bool = true
+        var velocity: Vector3 = Vector3.ZERO
+
+
+func _scene_viewmodel(wid: String) -> void:
+        var scene_root := Node3D.new()
+        root.add_child(scene_root)
+        var we := WorldEnvironment.new()
+        var env := Environment.new()
+        env.background_mode = Environment.BG_COLOR
+        env.background_color = Color(0.22, 0.24, 0.27)
+        env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+        env.ambient_light_color = Color(0.75, 0.75, 0.8)
+        env.ambient_light_energy = 0.85
+        we.environment = env
+        scene_root.add_child(we)
+        var sun := DirectionalLight3D.new()
+        sun.rotation_degrees = Vector3(-38, 24, 0)
+        sun.light_energy = 1.1
+        scene_root.add_child(sun)
+        var cam := Camera3D.new()
+        scene_root.add_child(cam)
+        cam.position = Vector3.ZERO
+        cam.fov = 90.0
+        cam.near = 0.05
+        cam.current = true
+        # Vista lateral para verificar el angulo real del arma (VM_SIDE=1).
+        if OS.get_environment("VM_SIDE") == "1":
+                cam.position = Vector3(0.55, 0.15, 0.55)
+                cam.look_at(Vector3(0.0, -0.12, -0.45))
+        var dummy := DummyPlayer.new()
+        scene_root.add_child(dummy)
+        var scene_path: String = str({
+                "rifle": "res://scenes/weapons/weapon_rifle.tscn",
+                "sniper": "res://scenes/weapons/weapon_sniper.tscn",
+                "pistol": "res://scenes/weapons/weapon_pistol.tscn",
+                "knife": "res://scenes/weapons/weapon_knife.tscn",
+        }.get(wid, "res://scenes/weapons/weapon_rifle.tscn"))
+        if OS.get_environment("VM_AXES") == "1":
+                _add_axes(cam, Vector3(0, -0.24, -0.34))
+        var w: Node3D = load(scene_path).instantiate()
+        if wid == "grenade":
+                # granada en mano: rig + modelo en el holder (como player.gd)
+                var arms: ViewModelArms = ViewModelArms.new()
+                cam.add_child(arms)
+                arms.position = Vector3(0, -0.26, 0.02)
+                _attach_grenade_shot(arms)
+        else:
+                cam.add_child(w)
+                w.position = Vector3(0, -0.26, 0.02)
+                w.weapon_id = wid
+                w.setup(dummy, wid + "_default")
+                if w.get("has_arms") != null and bool(w.get("has_arms")):
+                        print("[shot] viewmodel %s con brazos OK" % wid)
+
+
+func _scene_aabb(root: Node) -> AABB:
+        var total := AABB(Vector3(-6, -1, -6), Vector3(12, 6, 12))
+        var first := true
+        var stack := [root]
+        while not stack.is_empty():
+                var n: Node = stack.pop_back()
+                if n is MeshInstance3D or n is CSGPrimitive3D:
+                        var xf := (n as Node3D).global_transform
+                        if n is MeshInstance3D:
+                                var ab := xf * (n as MeshInstance3D).get_aabb()
+                                total = ab if first else total.merge(ab)
+                                first = false
+                for c in n.get_children():
+                        stack.append(c)
+        return total
+
+
 func _process(_delta: float) -> bool:
         _frames += 1
+        if _frames == 12 and mode == "menu_crosshair":
+                var menu := current_scene
+                if menu != null and menu.has_method("_show_page"):
+                        menu._show_page("crosshair")
+        if _frames == 5 and mode.ends_with("_top"):
+                # Camara aerea: tapa el HUD y mira el mapa desde arriba.
+                current_scene.get_node("HUD").visible = false
+                var cam := Camera3D.new()
+                current_scene.add_child(cam)
+                var aabb := _scene_aabb(current_scene)
+                var c := aabb.get_center()
+                cam.position = Vector3(c.x, aabb.size.y + aabb.size.z * 0.9 + 6.0, c.z + 2.0)
+                cam.look_at(c)
+                cam.current = true
         var wait_frames := 8 if mode == "loading" else 40
+        if mode.begins_with("map_") and not mode.ends_with("_top"):
+                wait_frames = 170
         if _frames == wait_frames:
                 var img := root.get_viewport().get_texture().get_image()
                 DirAccess.make_dir_recursive_absolute(out_path.get_base_dir())

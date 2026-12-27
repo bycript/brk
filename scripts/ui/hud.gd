@@ -68,11 +68,18 @@ var _spectate_hint: Label = null
 var _loot_hint_label: Label = null
 var _radar: Control = null
 
-# Crosshair dinamico.
+# Crosshair dinamico (configurable en Settings > Crosshair).
 var _cross_lines: Array = []
+var _cross_outlines: Array = []
 var _cross_dot: ColorRect = null
+var _cross_dot_outline: ColorRect = null
 var _hit_marker: Control = null
 var _cross_gap := 7.0
+
+# Overlay de mira telescopica (sniper 1x / 2x).
+var _scope_overlay: Control = null
+var _scope_stage := 0
+var _scope_zoom_label: Label = null
 
 var _phase := 1
 var _phase_time := 0.0
@@ -185,6 +192,8 @@ func _process(delta: float) -> void:
         elif GameEvents.spectate_active:
                 _spectate_info.text = TranslationServer.translate("SPECTATE_NO_MATES")
                 _spectate_hint.text = ""
+        # Overlay de mira telescopica del sniper (etapa 1 o 2).
+        _update_scope_overlay()
 
 
 func toast_time_decrement(delta: float) -> void:
@@ -373,35 +382,35 @@ func _build_crosshair(root: Control) -> void:
         cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
         root.add_child(cross)
         _cross_lines.clear()
-        _cross_lines.append(_add_cross_line(cross, Vector2(2, 9)))   # arriba
-        _cross_lines.append(_add_cross_line(cross, Vector2(2, 9)))   # abajo
-        _cross_lines.append(_add_cross_line(cross, Vector2(9, 2)))   # izquierda
-        _cross_lines.append(_add_cross_line(cross, Vector2(9, 2)))   # derecha
-        _cross_dot = ColorRect.new()
-        _cross_dot.color = Color(1, 1, 1, 0.9)
-        _cross_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        cross.add_child(_cross_dot)
-        _cross_dot.set_anchors_preset(Control.PRESET_CENTER)
-        _cross_dot.offset_left = -1
-        _cross_dot.offset_top = -1
-        _cross_dot.offset_right = 1
-        _cross_dot.offset_bottom = 1
+        _cross_outlines.clear()
+        # 4 lineas (arriba/abajo/izquierda/derecha) con contorno negro detras.
+        for i in 4:
+                var ol := _add_cross_line(cross, Vector2(4, 12), Color(0, 0, 0, 0.85))
+                ol.visible = SettingsManager.cross_outline
+                _cross_outlines.append(ol)
+                _cross_lines.append(_add_cross_line(cross, Vector2(2, 9), SettingsManager.cross_color))
+        _cross_dot_outline = _add_cross_line(cross, Vector2(4, 4), Color(0, 0, 0, 0.85))
+        _cross_dot_outline.visible = false
+        _cross_dot = _add_cross_line(cross, Vector2(2, 2), SettingsManager.cross_color)
+        _cross_dot.visible = SettingsManager.cross_dot
         _hit_marker = Control.new()
         _hit_marker.set_anchors_preset(Control.PRESET_FULL_RECT)
         _hit_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
         _hit_marker.visible = false
         cross.add_child(_hit_marker)
-        var hm1 := _add_cross_line(_hit_marker, Vector2(13, 2))
-        var hm2 := _add_cross_line(_hit_marker, Vector2(2, 13))
+        var hm1 := _add_cross_line(_hit_marker, Vector2(13, 2), Color(1, 1, 1, 0.95))
+        var hm2 := _add_cross_line(_hit_marker, Vector2(2, 13), Color(1, 1, 1, 0.95))
         hm1.rotation = 0.785
         hm2.rotation = 0.785
-        _add_cross_line(_hit_marker, Vector2(13, 2)).rotation = -0.785
-        _add_cross_line(_hit_marker, Vector2(2, 13)).rotation = -0.785
+        _add_cross_line(_hit_marker, Vector2(13, 2), Color(1, 1, 1, 0.95)).rotation = -0.785
+        _add_cross_line(_hit_marker, Vector2(2, 13), Color(1, 1, 1, 0.95)).rotation = -0.785
+        _build_scope_overlay(root)
+        _apply_crosshair_style()
 
 
-func _add_cross_line(parent: Control, size: Vector2) -> ColorRect:
+func _add_cross_line(parent: Control, size: Vector2, color: Color) -> ColorRect:
         var r := ColorRect.new()
-        r.color = Color(1, 1, 1, 0.85)
+        r.color = color
         r.mouse_filter = Control.MOUSE_FILTER_IGNORE
         parent.add_child(r)
         r.set_anchors_preset(Control.PRESET_CENTER)
@@ -412,30 +421,117 @@ func _add_cross_line(parent: Control, size: Vector2) -> ColorRect:
         return r
 
 
+## Aplica el estilo guardado en Settings (color, grosor, punto, contorno).
+func _apply_crosshair_style() -> void:
+        var dot_on := SettingsManager.cross_dot
+        for r in _cross_lines:
+                (r as ColorRect).color = SettingsManager.cross_color
+        for ol in _cross_outlines:
+                (ol as ColorRect).visible = SettingsManager.cross_outline
+        _cross_dot.color = SettingsManager.cross_color
+        _cross_dot.visible = dot_on
+        _cross_dot_outline.visible = dot_on and SettingsManager.cross_outline
+
+
 func _update_crosshair(_delta: float) -> void:
+        var lp: Node = _local_player()
         var speed := 0.0
         var spread := 0.0
-        var lp: Node = _local_player()
         if lp != null and is_instance_valid(lp):
                 speed = Vector2(lp.velocity.x, lp.velocity.z).length()
                 if lp.current_weapon != null and is_instance_valid(lp.current_weapon):
                         spread = float(lp.current_weapon.spread)
-        var target := 7.0 + speed * 1.4 + spread * 5.0
+        # T-shape: sin tramo superior (la primera linea se oculta).
+        var hide_top := SettingsManager.cross_preset == "tshape"
+        # Solo punto: sin brazos.
+        var dot_only := SettingsManager.cross_preset == "dot"
+        var size := SettingsManager.cross_size
+        var thick := SettingsManager.cross_thickness
+        var base_gap := SettingsManager.cross_gap
+        # Modo dinamico: el hueco se abre con velocidad y dispersion.
+        var target := base_gap
+        if SettingsManager.cross_dynamic:
+                target += speed * 1.4 + spread * 5.0
         _cross_gap = lerpf(_cross_gap, target, minf(1.0, _delta * 10.0))
         var gap := _cross_gap
-        # [arriba, abajo, izquierda, derecha]
+        var th := maxf(thick, 1.0)
+        # [arriba, abajo, izquierda, derecha] como offsets centro -> extremos.
         var offs := [
-                [Vector2(-1, -gap - 9), Vector2(1, -gap)],
-                [Vector2(-1, gap), Vector2(1, gap + 9)],
-                [Vector2(-gap - 9, -1), Vector2(-gap, 1)],
-                [Vector2(gap, -1), Vector2(gap + 9, 1)],
+                [Vector2(-th * 0.5, -gap - size), Vector2(th * 0.5, -gap)],
+                [Vector2(-th * 0.5, gap), Vector2(th * 0.5, gap + size)],
+                [Vector2(-gap - size, -th * 0.5), Vector2(-gap, th * 0.5)],
+                [Vector2(gap, -th * 0.5), Vector2(gap + size, th * 0.5)],
+        ]
+        var out_offs := [
+                [Vector2(-th * 0.5 - 1, -gap - size - 1), Vector2(th * 0.5 + 1, -gap + 1)],
+                [Vector2(-th * 0.5 - 1, gap - 1), Vector2(th * 0.5 + 1, gap + size + 1)],
+                [Vector2(-gap - size - 1, -th * 0.5 - 1), Vector2(-gap + 1, th * 0.5 + 1)],
+                [Vector2(gap - 1, -th * 0.5 - 1), Vector2(gap + size + 1, th * 0.5 + 1)],
         ]
         for i in 4:
                 var r: ColorRect = _cross_lines[i]
+                var show: bool = not dot_only and not (hide_top and i == 0) and size > 0.5
+                r.visible = show
                 r.offset_left = offs[i][0].x
                 r.offset_top = offs[i][0].y
                 r.offset_right = offs[i][1].x
                 r.offset_bottom = offs[i][1].y
+                var ol: ColorRect = _cross_outlines[i]
+                ol.visible = show and SettingsManager.cross_outline
+                ol.offset_left = out_offs[i][0].x
+                ol.offset_top = out_offs[i][0].y
+                ol.offset_right = out_offs[i][1].x
+                ol.offset_bottom = out_offs[i][1].y
+        var dot_half := maxf(thick * 0.6, 1.0)
+        _cross_dot.offset_left = -dot_half
+        _cross_dot.offset_top = -dot_half
+        _cross_dot.offset_right = dot_half
+        _cross_dot.offset_bottom = dot_half
+        _cross_dot_outline.offset_left = -dot_half - 1
+        _cross_dot_outline.offset_top = -dot_half - 1
+        _cross_dot_outline.offset_right = dot_half + 1
+        _cross_dot_outline.offset_bottom = dot_half + 1
+
+
+## ------------------------------------------------------------------ mira sniper
+## Overlay fullscreen estilo CS:GO: pantalla negra con recorte circular,
+## reticula fina con marcas, viñeta y leyenda del nivel de zoom (1x / 2x).
+func _build_scope_overlay(root: Control) -> void:
+        _scope_overlay = Control.new()
+        _scope_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+        _scope_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        _scope_overlay.visible = false
+        _scope_overlay.set_script(preload("res://scripts/ui/scope_overlay.gd"))
+        root.add_child(_scope_overlay)
+        _scope_zoom_label = Label.new()
+        _scope_zoom_label.set_anchors_preset(Control.PRESET_CENTER)
+        _scope_zoom_label.position = Vector2(30, -170)
+        _scope_zoom_label.add_theme_font_size_override("font_size", 15)
+        _scope_zoom_label.add_theme_color_override("font_color", Color(0.2, 1.0, 0.25))
+        _scope_overlay.add_child(_scope_zoom_label)
+
+
+func _update_scope_overlay() -> void:
+        if _scope_overlay == null:
+                return
+        var lp: Node = _local_player()
+        var stage := 0
+        if lp != null and is_instance_valid(lp) and lp.alive:
+                stage = int(lp.zoom_stage)
+        if stage != _scope_stage:
+                _scope_stage = stage
+                _scope_overlay.set("zoom_stage", stage)
+                _scope_overlay.visible = stage > 0
+                _cross_dot.visible = stage == 0 and SettingsManager.cross_dot
+                for r in _cross_lines:
+                        (r as ColorRect).visible = stage == 0
+                for ol in _cross_outlines:
+                        (ol as ColorRect).visible = stage == 0
+                if _scope_zoom_label != null:
+                        _scope_zoom_label.text = TranslationServer.translate("SCOPE_ZOOM_1X") if stage == 1 \
+                                        else TranslationServer.translate("SCOPE_ZOOM_2X")
+        if stage > 0:
+                _scope_overlay.queue_redraw()
 
 
 func _build_top_bar(root: Control) -> void:
@@ -726,22 +822,30 @@ func _update_slots() -> void:
         var lp: Node = _local_player()
         if lp == null:
                 return
-        _set_slot_style("1", lp.current_slot == 1, lp.has_rifle)
+        var holding_sniper: bool = lp.current_weapon != null \
+                        and is_instance_valid(lp.current_weapon) \
+                        and str(lp.current_weapon.weapon_id) == "sniper"
+        var primary_active: bool = lp.current_slot == 1 or lp.current_slot == 5
+        _slots["1"].text = "1 " + (TranslationServer.translate("SLOT_SNIPER") if holding_sniper \
+                        else TranslationServer.translate("SLOT_RIFLE"))
+        _set_slot_style("1", primary_active, lp.has_rifle or lp.has_sniper)
         _set_slot_style("2", lp.current_slot == 2, lp.has_pistol)
         _set_slot_style("3", lp.current_slot == 3, true)
         var he := int(lp.grenades.get(Utils.GRENADE_HE, 0))
         var fl := int(lp.grenades.get(Utils.GRENADE_FLASH, 0))
         var sm := int(lp.grenades.get(Utils.GRENADE_SMOKE, 0))
-        _set_slot_style("4", false, he > 0)
-        _set_slot_style("5", false, fl > 0)
-        _set_slot_style("6", false, sm > 0)
+        _set_slot_style("4", lp.grenade_equipped == Utils.GRENADE_HE, he > 0)
+        _set_slot_style("5", lp.grenade_equipped == Utils.GRENADE_FLASH, fl > 0)
+        _set_slot_style("6", lp.grenade_equipped == Utils.GRENADE_SMOKE, sm > 0)
         _set_slot_style("C4", false, lp.has_c4)
         _slots["4"].text = "4 HE x%d" % he
         _slots["5"].text = "5 FLASH x%d" % fl
         _slots["6"].text = "6 SMOKE x%d" % sm
-        # Estado (vivo/agachado/C4).
+        # Estado (vivo/agachado/C4/granada en mano).
         var st := ""
-        if lp.has_c4:
+        if lp.grenade_equipped != 0:
+                st = TranslationServer.translate("HUD_GRENADE_EQUIPPED")
+        elif lp.has_c4:
                 st = TranslationServer.translate("HUD_BOMB_CARRIED")
         elif lp.in_crouch and lp.alive:
                 st = TranslationServer.translate("HUD_CROUCHED")

@@ -73,8 +73,16 @@ func _ready() -> void:
 
 
 func _on_bounce(_body: Node) -> void:
-        if linear_velocity.length() > 1.5:
-                SoundPlayer.play_at_3d("bounce", global_position, -8.0, 18.0)
+        if linear_velocity.length() > 1.2:
+                # Rebote realista por material: metal (ping) / concreto / tierra.
+                var r := randf()
+                var snd := "bounce_concrete"
+                if r < 0.35:
+                        snd = "bounce_metal"
+                elif r > 0.85:
+                        snd = "bounce_dirt"
+                var pitch := clampf(0.85 + linear_velocity.length() * 0.06, 0.85, 1.25)
+                SoundPlayer.play_at_3d(snd, global_position, -8.0, 18.0, pitch)
 
 
 func _physics_process(delta: float) -> void:

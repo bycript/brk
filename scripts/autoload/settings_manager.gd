@@ -24,6 +24,61 @@ var spray_id := "spray_logo"
 var player_name := "Player"
 var admin_token := ""
 
+## ------------------------------------------------------------------ crosshair (estilo CS:GO)
+## Presets: "dynamic" (clasica dinamica), "dot" (punto central),
+## "cross" (cruz fina), "tshape" (T-shape sin tramo superior).
+var cross_preset := "dynamic"
+var cross_color := Color(0.32, 0.98, 0.4)
+var cross_size := 7.0
+var cross_thickness := 2.0
+var cross_gap := 4.0
+var cross_dot := false
+var cross_outline := true
+var cross_dynamic := true
+
+
+## Aplica un preset modificando los campos individuales (el editor luego
+## permite ajustarlos a gusto).
+func apply_crosshair_preset(preset: String) -> void:
+        cross_preset = preset
+        match preset:
+                "dynamic":
+                        cross_size = 7.0
+                        cross_thickness = 2.0
+                        cross_gap = 4.0
+                        cross_dot = false
+                        cross_outline = true
+                        cross_dynamic = true
+                "dot":
+                        cross_size = 0.0
+                        cross_thickness = 2.0
+                        cross_gap = 0.0
+                        cross_dot = true
+                        cross_outline = true
+                        cross_dynamic = true
+                "cross":
+                        cross_size = 9.0
+                        cross_thickness = 1.0
+                        cross_gap = 3.0
+                        cross_dot = false
+                        cross_outline = true
+                        cross_dynamic = false
+                "tshape":
+                        cross_size = 7.0
+                        cross_thickness = 2.0
+                        cross_gap = 4.0
+                        cross_dot = false
+                        cross_outline = true
+                        cross_dynamic = true
+        save_settings()
+        settings_changed.emit()
+
+
+func set_crosshair(prop: String, value) -> void:
+        set("cross_" + prop, value)
+        save_settings()
+        settings_changed.emit()
+
 ## Elecciones visuales del jugador (Locker).
 var character_id := "male"
 var skin_character := "default"
@@ -169,6 +224,14 @@ func save_settings() -> void:
         cfg.set_value("video", "display_mode", display_mode)
         cfg.set_value("video", "camera_mode", camera_mode)
         cfg.set_value("locker", "spray_id", spray_id)
+        cfg.set_value("crosshair", "preset", cross_preset)
+        cfg.set_value("crosshair", "color", cross_color)
+        cfg.set_value("crosshair", "size", cross_size)
+        cfg.set_value("crosshair", "thickness", cross_thickness)
+        cfg.set_value("crosshair", "gap", cross_gap)
+        cfg.set_value("crosshair", "dot", cross_dot)
+        cfg.set_value("crosshair", "outline", cross_outline)
+        cfg.set_value("crosshair", "dynamic", cross_dynamic)
         cfg.set_value("input", "sensitivity", sensitivity)
         cfg.set_value("audio", "master_volume", master_volume)
         cfg.set_value("audio", "sfx_volume", sfx_volume)
@@ -199,6 +262,15 @@ func _load_settings() -> void:
         sensitivity = float(cfg.get_value("input", "sensitivity", 1.0))
         camera_mode = "3p" if str(cfg.get_value("video", "camera_mode", "1p")) == "3p" else "1p"
         spray_id = str(cfg.get_value("locker", "spray_id", "spray_logo"))
+        cross_preset = str(cfg.get_value("crosshair", "preset", "dynamic"))
+        var cc: Color = cfg.get_value("crosshair", "color", Color(0.32, 0.98, 0.4))
+        cross_color = cc
+        cross_size = float(cfg.get_value("crosshair", "size", 7.0))
+        cross_thickness = float(cfg.get_value("crosshair", "thickness", 2.0))
+        cross_gap = float(cfg.get_value("crosshair", "gap", 4.0))
+        cross_dot = bool(cfg.get_value("crosshair", "dot", false))
+        cross_outline = bool(cfg.get_value("crosshair", "outline", true))
+        cross_dynamic = bool(cfg.get_value("crosshair", "dynamic", true))
         master_volume = float(cfg.get_value("audio", "master_volume", 0.8))
         sfx_volume = float(cfg.get_value("audio", "sfx_volume", 0.8))
         player_name = str(cfg.get_value("profile", "player_name", "Player"))

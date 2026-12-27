@@ -41,6 +41,14 @@ const SPRAY_RANGE := 5.0
 const SPRAY_COOLDOWN := 8.0
 const VM_WPOS := Vector3(0.26, -0.22, -0.42)
 const VM_WROT := Vector3(0, 4, 0)
+## Posicion del viewmodel cuando usa brazos FPS (rig de gdquest): centrado
+## bajo la camara (el rig trae su propio offset respecto a la camara).
+const VM_WPOS_ARMS := Vector3(0.0, -0.26, 0.02)
+const SLOT_SNIPER := 5
+const BASE_FOV := 90.0
+## Lanzamiento de granadas: velocidad larga (click izq) y corta/baja (click der).
+const GRENADE_THROW_LONG := Vector3(16.0, 4.0, 0.0)
+const GRENADE_THROW_LOB := Vector3(8.5, 2.6, 0.0)
 
 # ---------------------------------------------------------------- identidad
 var net_id := 0
@@ -81,6 +89,19 @@ var recoil_offset := 0.0
 var weapon_nodes := {}
 var current_slot := 1
 var current_weapon: Node3D = null
+var has_sniper := true
+
+# ---------------------------------------------------------------- granadas CS
+## Granada equipada en la mano (0 = ninguna; en la mano no se dispara, se
+## lanza con click izq fuerte o click der corto, estilo CS).
+var grenade_equipped := 0
+var _grenade_prev_slot := 1
+var _grenade_vm: ViewModelArms = null
+
+# ---------------------------------------------------------------- zoom sniper
+## 0 = sin zoom, 1 = 1x, 2 = 2x (solo sniper, click derecho alterna).
+var zoom_stage := 0
+var _zoom_tween: Tween = null
 
 # ---------------------------------------------------------------- espectador
 var spectating := false
@@ -123,6 +144,9 @@ var _loot_sensor: Area3D = null
 var _spring: SpringArm3D = null
 var _camera3p: Camera3D = null
 var _was_on_floor := true
+var _sway_look := Vector2.ZERO
+var _bob_time := 0.0
+var _fall_speed := 0.0
 
 
 func _ready() -> void:
@@ -208,30 +232,49 @@ func _read_input() -> void:
         if locked:
                 return
         if Input.is_action_just_pressed("slot1"):
-                switch_slot(1)
+                # Estilo CS: presionar 1 de nuevo con el rifle en mano alterna al sniper.
+                if current_slot == 1 and has_sniper and current_weapon != null \
+                                        and str(current_weapon.weapon_id) != "sniper":
+                        switch_slot(SLOT_SNIPER)
+                elif current_slot == SLOT_SNIPER:
+                        switch_slot(1)
+                else:
+                        switch_slot(1)
         elif Input.is_action_just_pressed("slot2"):
                 switch_slot(2)
         elif Input.is_action_just_pressed("slot3"):
                 switch_slot(3)
         elif Input.is_action_just_pressed("next_weapon"):
-                switch_slot(current_slot % 3 + 1)
+                _cycle_slot(1)
         elif Input.is_action_just_pressed("prev_weapon"):
-                switch_slot((current_slot + 1) % 3 + 1)
+                _cycle_slot(-1)
         elif Input.is_action_just_pressed("reload"):
                 if current_weapon != null:
                         current_weapon.try_reload()
+                        _set_zoom(0)
         elif Input.is_action_just_pressed("grenade_he"):
-                _try_throw_grenade(Utils.GRENADE_HE)
+                equip_grenade(Utils.GRENADE_HE)
         elif Input.is_action_just_pressed("grenade_flash"):
-                _try_throw_grenade(Utils.GRENADE_FLASH)
+                equip_grenade(Utils.GRENADE_FLASH)
         elif Input.is_action_just_pressed("grenade_smoke"):
-                _try_throw_grenade(Utils.GRENADE_SMOKE)
+                equip_grenade(Utils.GRENADE_SMOKE)
         elif Input.is_action_just_pressed("drop"):
                 _drop_c4()
         elif Input.is_action_just_pressed("toggle_camera"):
                 toggle_camera_mode()
         elif Input.is_action_just_pressed("spray"):
                 _try_spray()
+        if grenade_equipped != 0:
+                # Granada en mano: click izq = lanzamiento largo, click der = lob corto.
+                if Input.is_action_just_pressed("fire"):
+                        _throw_equipped(true)
+                elif Input.is_action_just_pressed("aim"):
+                        _throw_equipped(false)
+        else:
+                # Sniper: el click derecho alterna sin zoom -> 1x -> 2x.
+                if Input.is_action_just_pressed("aim") and current_weapon != null \
+                                        and bool(current_weapon.stats.get("scope", false)):
+                        _set_zoom((zoom_stage + 1) % 3)
 
 
 func _input_locked() -> bool:
@@ -345,11 +388,33 @@ func _build_loot_sensor() -> void:
         add_child(_loot_sensor)
 
 
-func _apply_local_camera(_delta: float) -> void:
+func _apply_local_camera(delta: float) -> void:
         if not is_local:
                 return
         rotation.y = look_yaw
         _head.rotation.x = clampf(look_pitch + recoil_offset, -1.55, 1.55)
+        _update_viewmodel_sway(delta)
+
+
+## Sway + bob del viewmodel: el arma/brazos siguen la mirada con retardo y
+## rebotan al caminar (como el viewmodel de CS). Se aplica al contenedor.
+func _update_viewmodel_sway(delta: float) -> void:
+        _sway_look = _sway_look.lerp(Vector2.ZERO, minf(1.0, delta * 7.0))
+        var sway := Vector3(
+                clampf(-_sway_look.y * 0.02, -2.0, 2.0),
+                clampf(-_sway_look.x * 0.02, -2.5, 2.5),
+                0.0)
+        _viewmodel.rotation_degrees = _viewmodel.rotation_degrees.lerp(sway, minf(1.0, delta * 8.0))
+        var hspeed := Vector2(velocity.x, velocity.z).length()
+        var target_y := 0.0
+        if is_on_floor() and hspeed > 0.6 and alive:
+                _bob_time += delta * (4.0 + hspeed * 1.1)
+                target_y = sin(_bob_time) * 0.006
+        else:
+                _bob_time = 0.0
+        _viewmodel.position.y = lerpf(_viewmodel.position.y, target_y, minf(1.0, delta * 8.0))
+        # Sway de caida: los brazos suben un poco al caer.
+        _fall_speed = lerpf(_fall_speed, velocity.y, minf(1.0, delta * 4.0))
 
 
 ## ------------------------------------------------------------------ camara 1P/3P
@@ -393,9 +458,50 @@ func _apply_camera_mode() -> void:
                 _camera.current = alive and camera_mode == "1p"
                 if _camera3p != null:
                         _camera3p.current = alive and camera_mode == "3p"
-                _viewmodel.visible = alive and camera_mode == "1p"
+                _viewmodel.visible = alive and camera_mode == "1p" and zoom_stage == 0
+                # Cada arma cambia entre pose de viewmodel (brazos) y pose mundo.
+                for s in weapon_nodes:
+                        var wp: Node3D = weapon_nodes[s]
+                        if wp.has_method("set_viewmodel_mode"):
+                                wp.set_viewmodel_mode(camera_mode == "1p")
+                        if camera_mode == "1p":
+                                wp.position = VM_WPOS_ARMS
+                                wp.rotation_degrees = Vector3.ZERO
+                        else:
+                                wp.scale = Vector3.ONE
         _model.visible = alive and (not is_local or camera_mode == "3p")
         _mount_weapons(camera_mode == "3p")
+
+
+## ------------------------------------------------------------------ zoom sniper
+## Click derecho con sniper: sin zoom -> 1x -> 2x -> sin zoom. Aplica FOV a
+## la camara activa, oculta el viewmodel (el HUD dibuja la mira) y baja la
+## sensibilidad. El disparo/recarga/cambio de arma sacan el zoom.
+func _set_zoom(stage: int) -> void:
+        if current_weapon == null or not bool(current_weapon.stats.get("scope", false)):
+                stage = 0
+        if zoom_stage == stage:
+                _apply_zoom()
+                return
+        zoom_stage = clampi(stage, 0, 2)
+        _apply_zoom()
+
+
+func _apply_zoom() -> void:
+        var target_fov := BASE_FOV
+        if zoom_stage > 0 and current_weapon != null:
+                var fovs: Array = current_weapon.stats.get("zoom_fovs", [65.0, 24.0])
+                var idx := mini(zoom_stage - 1, fovs.size() - 1)
+                target_fov = float(fovs[maxi(idx, 0)])
+        if _zoom_tween != null and _zoom_tween.is_valid():
+                _zoom_tween.kill()
+        _zoom_tween = create_tween()
+        _zoom_tween.set_parallel(true)
+        _zoom_tween.tween_property(_camera, "fov", target_fov, 0.11)
+        if _camera3p != null:
+                _zoom_tween.tween_property(_camera3p, "fov", target_fov, 0.11)
+        if is_local:
+                _viewmodel.visible = alive and camera_mode == "1p" and zoom_stage == 0
 
 
 ## Monta las armas en el viewmodel (1P) o en la mano del personaje (3P).
@@ -414,6 +520,8 @@ func _mount_weapons(to_model: bool) -> void:
                                 p = p.get_parent()
                         if in_model:
                                 continue
+                        if w.has_method("set_viewmodel_mode"):
+                                w.set_viewmodel_mode(false)
                         var attached := false
                         if _model_anim != null and _model_anim.has_method("attach_to_right_hand"):
                                 attached = _model_anim.attach_to_right_hand(w)
@@ -425,9 +533,11 @@ func _mount_weapons(to_model: bool) -> void:
                                 if w.get_parent() != null:
                                         w.get_parent().remove_child(w)
                                 _viewmodel.add_child(w)
+                        if w.has_method("set_viewmodel_mode"):
+                                w.set_viewmodel_mode(true)
                         w.scale = Vector3.ONE
-                        w.position = VM_WPOS
-                        w.rotation_degrees = VM_WROT
+                        w.position = VM_WPOS_ARMS
+                        w.rotation_degrees = Vector3.ZERO
                         w.set_viewmodel_shadows(false)
 
 
@@ -447,8 +557,15 @@ func _unhandled_input(event: InputEvent) -> void:
                 return
         if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
                 var s := 0.0022 * SettingsManager.sensitivity
+                # Apuntando con la mira telescopica: sensibilidad reducida por nivel.
+                if zoom_stage > 0 and current_weapon != null:
+                        var zs: Array = current_weapon.stats.get("zoom_sens", [0.55, 0.3])
+                        var idx := mini(zoom_stage - 1, zs.size() - 1)
+                        s *= float(zs[maxi(idx, 0)])
                 look_yaw = wrapf(look_yaw - event.relative.x * s, -PI, PI)
                 look_pitch = clampf(look_pitch - event.relative.y * s, -1.55, 1.55)
+                # Acumulador para el sway del viewmodel (brazos/arma siguen la mirada).
+                _sway_look = (_sway_look + event.relative * 0.5).limit_length(40.0)
 
 
 func apply_recoil(amount_deg: float) -> void:
@@ -463,16 +580,17 @@ func _setup_weapons() -> void:
                 1: preload("res://scenes/weapons/weapon_rifle.tscn"),
                 2: preload("res://scenes/weapons/weapon_pistol.tscn"),
                 3: preload("res://scenes/weapons/weapon_knife.tscn"),
+                SLOT_SNIPER: preload("res://scenes/weapons/weapon_sniper.tscn"),
         }
-        var skins := {1: skin_rifle, 2: skin_pistol, 3: skin_knife}
-        var ids := {1: "rifle", 2: "pistol", 3: "knife"}
+        var skins := {1: skin_rifle, 2: skin_pistol, 3: skin_knife, SLOT_SNIPER: skin_rifle}
+        var ids := {1: "rifle", 2: "pistol", 3: "knife", SLOT_SNIPER: "sniper"}
         for slot in scenes:
                 var w: Node3D = scenes[slot].instantiate()
                 w.weapon_id = ids[slot]
                 holder.add_child(w)
                 if is_local:
-                        w.position = VM_WPOS
-                        w.rotation_degrees = VM_WROT
+                        w.position = VM_WPOS_ARMS
+                        w.rotation_degrees = Vector3.ZERO
                         w.set_viewmodel_shadows(false)
                 else:
                         w.position = Vector3(0.28, 0.22, -0.12)
@@ -481,7 +599,7 @@ func _setup_weapons() -> void:
                 weapon_nodes[slot] = w
         # En tercera persona, colgar el arma de la mano derecha del personaje.
         if not is_local and _model_anim != null:
-                for slot in [1, 2, 3]:
+                for slot in [1, 2, 3, SLOT_SNIPER]:
                         var wp: Node3D = weapon_nodes[slot]
                         _model_anim.attach_to_right_hand(wp)
         current_slot = 1
@@ -500,14 +618,30 @@ func switch_slot(slot: int) -> void:
                 return
         if slot == 2 and not has_pistol:
                 return
+        if slot == SLOT_SNIPER and not has_sniper:
+                return
         for s in weapon_nodes:
                 weapon_nodes[s].visible = s == slot
         current_slot = slot
         current_weapon = weapon_nodes[slot]
         if is_local:
                 SoundPlayer.play_ui("weapon_change", -8.0)
+                if current_weapon.has_method("notify_local_draw"):
+                        current_weapon.notify_local_draw()
                 if current_weapon != null:
                         GameEvents.local_weapon_changed.emit(current_weapon.weapon_id, int(current_weapon.mag), int(current_weapon.reserve))
+        _set_zoom(0)
+
+
+## Cicla entre los slots disponibles (rueda del mouse).
+func _cycle_slot(dir: int) -> void:
+        var order: Array = [1]
+        if has_sniper:
+                order.append(SLOT_SNIPER)
+        order.append_array([2, 3])
+        var idx := order.find(current_slot)
+        idx = (idx + dir + order.size()) % order.size() if idx >= 0 else 0
+        switch_slot(int(order[idx]))
 
 
 ## Disponibilidad de slots (loot). slot 1 = rifle, slot 2 = pistola.
@@ -542,37 +676,146 @@ func weapon_flags() -> int:
                 f |= 1
         if has_pistol:
                 f |= 2
+        if has_sniper:
+                f |= 4
         return f
 
 
 func _handle_weapons(delta: float) -> void:
-        if current_weapon == null or not alive:
+        if not alive:
+                return
+        # Con granada en mano no se dispara el arma (solo se lanza la granada).
+        if grenade_equipped != 0:
+                return
+        if current_weapon == null:
                 return
         if in_fire:
-                current_weapon.try_fire()
+                var fired: bool = current_weapon.try_fire()
+                # El sniper pierde el zoom al disparar (como el AWP).
+                if fired and bool(current_weapon.stats.get("scope", false)):
+                        _set_zoom(0)
         current_weapon.tick(delta)
 
 
-## ------------------------------------------------------------------ granadas
-func _try_throw_grenade(gtype: int) -> void:
+## ------------------------------------------------------------------ granadas CS
+## La granada se EQUIPA (4/5/6) y se lanza con click: izq largo, der lob.
+func equip_grenade(gtype: int) -> void:
         if not alive or not _is_authority() or throw_cooldown > 0.0:
                 return
         if int(grenades.get(gtype, 0)) <= 0:
                 if is_local:
                         SoundPlayer.play_ui("denied", -8.0)
                 return
+        if grenade_equipped == gtype:
+                return
+        grenade_equipped = gtype
+        if current_weapon != null:
+                _grenade_prev_slot = current_slot
+        _set_zoom(0)
+        if is_local:
+                SoundPlayer.play_ui("pin_pull", -8.0, randf_range(0.95, 1.05))
+                for s in weapon_nodes:
+                        weapon_nodes[s].visible = false
+                _build_grenade_vm()
+                if _grenade_vm != null:
+                        _grenade_vm.visible = true
+                GameEvents.local_weapon_changed.emit(_grenade_id(gtype), int(grenades[gtype]), 0)
+
+
+## Lanza la granada equipada. long = click izq (tiro fuerte y alto),
+## false = click der (lob corto y bajo, para tirar por ventanas/second line).
+func _throw_equipped(long: bool) -> void:
+        if not alive or not _is_authority() or grenade_equipped == 0 or throw_cooldown > 0.0:
+                return
+        var gtype := grenade_equipped
         grenades[gtype] = int(grenades[gtype]) - 1
         throw_cooldown = 0.9
         var origin := get_eye_pos()
         var dir := aim_dir()
-        var vel := dir * 16.0 + Vector3.UP * 4.0
+        var vel := dir * GRENADE_THROW_LONG.x + Vector3.UP * GRENADE_THROW_LONG.y
+        if not long:
+                vel = dir * GRENADE_THROW_LOB.x + Vector3.UP * GRENADE_THROW_LOB.y
         var gid := "%d_%d" % [net_id, randi()]
         if is_local:
                 GameEvents.local_grenades_changed.emit(grenades)
-                SoundPlayer.play_ui("throw")
+                SoundPlayer.play_ui("throw", -6.0, randf_range(0.95, 1.05))
+                if _grenade_vm != null:
+                        _grenade_vm.visible = false
         var mm: Node = GameEvents.match_manager
         if mm != null:
                 mm.throw_grenade(gtype, origin, vel, gid, net_id)
+        grenade_equipped = 0
+        # Vuelve al arma previa tras el gesto de lanzamiento.
+        var prev := _grenade_prev_slot
+        get_tree().create_timer(0.4).timeout.connect(func() -> void:
+                if is_local and alive and grenade_equipped == 0 and weapon_nodes.has(prev):
+                        switch_slot(prev))
+
+
+func _grenade_id(gtype: int) -> String:
+        match gtype:
+                Utils.GRENADE_FLASH:
+                        return "grenade_flash"
+                Utils.GRENADE_SMOKE:
+                        return "grenade_smoke"
+        return "grenade_he"
+
+
+## Viewmodel de granada: rig de brazos + modelo de granada en la mano.
+## Se reconstruye el modelo en cada equip (HE / flash / smoke). Si el rig
+## todavia no esta ready, el modelo se cuelga cuando emita rig_ready.
+func _build_grenade_vm() -> void:
+        if _grenade_vm == null:
+                _grenade_vm = ViewModelArms.new()
+                _grenade_vm.name = "GrenadeVM"
+                _viewmodel.add_child(_grenade_vm)
+        _grenade_vm.position = VM_WPOS_ARMS
+        _grenade_vm.visible = true
+        if _grenade_vm.is_node_ready():
+                _attach_grenade_model()
+        else:
+                if not _grenade_vm.rig_ready.is_connected(_attach_grenade_model):
+                        _grenade_vm.rig_ready.connect(_attach_grenade_model)
+        _grenade_vm.draw()
+
+
+func _attach_grenade_model() -> void:
+        if _grenade_vm == null:
+                return
+        var slot: Node3D = _grenade_vm.gun_slot()
+        if slot == null:
+                return
+        var holder := slot.get_node_or_null("GrenadeHolder") as Node3D
+        if holder == null:
+                holder = Node3D.new()
+                holder.name = "GrenadeHolder"
+                slot.add_child(holder)
+        for c in holder.get_children():
+                c.queue_free()
+        var suffix := "he"
+        if grenade_equipped == Utils.GRENADE_FLASH:
+                suffix = "flash"
+        elif grenade_equipped == Utils.GRENADE_SMOKE:
+                suffix = "smoke"
+        var model_path := "res://assets/models/weapons/grenade_%s.glb" % suffix
+        if ResourceLoader.exists(model_path):
+                var inst: Node3D = load(model_path).instantiate()
+                inst.scale = Vector3.ONE * 1.2
+                holder.add_child(inst)
+                inst.position = Vector3(0, 0.10, 0.10)
+                # Mismo color por tipo que la granada fisica (grenade.gd).
+                var mat := StandardMaterial3D.new()
+                match grenade_equipped:
+                        Utils.GRENADE_HE:
+                                mat.albedo_color = Color(0.55, 0.16, 0.12)
+                        Utils.GRENADE_FLASH:
+                                mat.albedo_color = Color(0.75, 0.75, 0.78)
+                        _:
+                                mat.albedo_color = Color(0.25, 0.38, 0.22)
+                mat.roughness = 0.6
+                mat.metallic = 0.25
+                for mi in _find_meshes_rec(inst):
+                        (mi as MeshInstance3D).material_override = mat
 
 
 func add_grenades(counts: Dictionary) -> Dictionary:
@@ -818,11 +1061,16 @@ func _set_alive_state(a: bool) -> void:
                 if not a and was_alive:
                         _model_anim.play_death()
         if is_local:
+                if not a:
+                        _set_zoom(0)
+                        grenade_equipped = 0
+                        if _grenade_vm != null:
+                                _grenade_vm.visible = false
                 # Muerto: la camara espectador usa _camera (top_level) -> siempre activa.
                 _camera.current = not a or camera_mode == "1p"
                 if _camera3p != null:
                         _camera3p.current = a and camera_mode == "3p"
-                _viewmodel.visible = a and camera_mode == "1p"
+                _viewmodel.visible = a and camera_mode == "1p" and zoom_stage == 0
         if not a and was_alive:
                 if is_local:
                         GameEvents.use_progress.emit("plant", -1.0)
@@ -959,7 +1207,7 @@ func _apply_grenade_flags(g: int) -> void:
 
 
 @rpc("authority", "call_remote", "unreliable")
-func rpc_state(pos: Vector3, yaw: float, pitch: float, crouched: bool, slot: int, a: bool, wflags: int = 3, gflags: int = 7) -> void:
+func rpc_state(pos: Vector3, yaw: float, pitch: float, crouched: bool, slot: int, a: bool, wflags: int = 7, gflags: int = 7) -> void:
         _net_pos = pos
         _net_yaw = yaw
         _net_pitch = pitch
@@ -968,7 +1216,7 @@ func rpc_state(pos: Vector3, yaw: float, pitch: float, crouched: bool, slot: int
         if int(weapon_flags()) != wflags:
                 set_slot_availability(1, (wflags & 1) != 0)
                 set_slot_availability(2, (wflags & 2) != 0)
-        if current_slot != slot and ((slot == 1 and has_rifle) or (slot == 2 and has_pistol) or slot == 3):
+        if current_slot != slot and ((slot == 1 and has_rifle) or (slot == 2 and has_pistol) or slot == 3 or (slot == SLOT_SNIPER and has_sniper)):
                 switch_slot(slot)
         if alive != a:
                 _set_alive_state(a)
@@ -1001,10 +1249,11 @@ func rpc_fire_fx(origin: Vector3, dir: Vector3, weapon_id: String) -> void:
         if _is_authority():
                 return
         play_character_action("shoot" if weapon_id != "knife" else "melee")
-        var sound := "knife" if weapon_id == "knife" else "shot_" + weapon_id
-        SoundPlayer.play_at_3d(sound, origin, -4.0)
         if weapon_id == "knife":
+                SoundPlayer.play_at_3d("knife_swipe", origin, -4.0)
                 return
+        # Disparo realista con variante aleatoria y pitch (audible lejos).
+        SoundPlayer.play_shot(weapon_id, origin, -4.0)
         var stats := WeaponDB.get_stats(weapon_id)
         var b: Node3D = BULLET_SCENE.instantiate()
         b.visual_only = true
@@ -1055,6 +1304,12 @@ func reset_for_round(pos: Vector3, yaw: float) -> void:
         in_walk = false
         in_fire = false
         in_use = false
+        has_sniper = true
+        grenade_equipped = 0
+        zoom_stage = 0
+        _sway_look = Vector2.ZERO
+        _bob_time = 0.0
+        _fall_speed = 0.0
         _was_on_floor = true
         # Agachado: restaurar altura de colision normal SIN interpolar (si el
         # respawn ocurre agachado bajo una cobertura, la capsula queda del tamano
@@ -1068,11 +1323,19 @@ func reset_for_round(pos: Vector3, yaw: float) -> void:
                 weapon_nodes[slot].reset_ammo()
         set_slot_availability(1, true)
         set_slot_availability(2, true)
+        if _grenade_vm != null:
+                _grenade_vm.visible = false
         _unstuck_check()
         _set_alive_state(true)
         if _model_anim != null and _model_anim.has_method("reset_animation"):
                 _model_anim.reset_animation()
         _apply_camera_mode()
+        # FOV de camara por defecto (por si la vida anterior murio con zoom).
+        if _zoom_tween != null and _zoom_tween.is_valid():
+                _zoom_tween.kill()
+        _camera.fov = BASE_FOV
+        if _camera3p != null:
+                _camera3p.fov = BASE_FOV
         switch_slot(1)
         if is_local:
                 GameEvents.local_health_changed.emit(health, armor)
@@ -1108,7 +1371,9 @@ func _handle_footsteps(delta: float) -> void:
         _step_accum += delta * hspeed
         if _step_accum >= 2.2:
                 _step_accum = 0.0
-                $Footstep.play()
+                # Pasos realistas: variantes concreto/metal con pitch leve.
+                var snd: String = SoundPlayer.STEP_VARIANTS[randi() % SoundPlayer.STEP_VARIANTS.size()]
+                SoundPlayer.play_at_3d(snd, global_position, -8.0, 16.0, randf_range(0.92, 1.08))
 
 
 ## ------------------------------------------------------------------ construccion visual
@@ -1158,3 +1423,11 @@ func _build_model() -> void:
         _model_anim = CHARACTER_MODEL.new()
         _model.add_child(_model_anim)
         _model_anim.build(character_id, skin_character, team, skin_backpack)
+
+func _find_meshes_rec(n: Node) -> Array:
+        var out := []
+        if n is MeshInstance3D:
+                out.append(n)
+        for c in n.get_children():
+                out.append_array(_find_meshes_rec(c))
+        return out

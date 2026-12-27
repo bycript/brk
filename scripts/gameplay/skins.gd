@@ -155,3 +155,29 @@ static func _mesh(mesh: Mesh, mat: StandardMaterial3D) -> MeshInstance3D:
         mi.material_override = mat
         mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
         return mi
+
+
+## Tiñe las mallas del modelo GLB con el color del skin equipado (los skins
+## "default" no tiñen: mantienen el material PBR realista de fabrica).
+## Para tiñer se mezcla el albedo actual hacia el color del skin.
+static func tint_weapon_meshes(weapon_root: Node3D, weapon_id: String, skin_id: String) -> void:
+        var scheme: Dictionary = WEAPON_SKINS.get(skin_id, {})
+        if scheme.is_empty() or skin_id.ends_with("_default"):
+                return
+        var base: Color = scheme["base"]
+        var accent: Color = scheme["accent"]
+        var stack: Array = [weapon_root.get_node_or_null("ModelGLB")]
+        while not stack.is_empty():
+                var n: Node = stack.pop_back()
+                if n == null:
+                        continue
+                if n is MeshInstance3D:
+                        var mi := n as MeshInstance3D
+                        var m := mi.material_override as StandardMaterial3D
+                        if m == null:
+                                m = mi.get_surface_override_material(0) as StandardMaterial3D
+                        if m != null:
+                                var target := base if mi.get_index() == 0 else accent
+                                m.albedo_color = m.albedo_color.lerp(target, 0.6)
+                for c in n.get_children():
+                        stack.append(c)

@@ -82,3 +82,83 @@ Se auditaron y NO se integraron para mantener el ejecutable liviano:
 - PanderMusubi sound-effects-library-weapons: LICENSE = CC0 1.0 en el repo.
 - Kenney Starter Kit FPS: LICENSE.md (MIT para código) + assets CC0 de Kenney.
 - Archivo Black: OFL 1.1 en el repositorio google/fonts (`ofl/archivoblack`).
+
+## v1.3.0 — Acabado realista CS:GO (texturas PBR, brazos FPS, armas y sonidos)
+
+### Texturas PBR — Poly Haven (https://polyhaven.com)
+
+Licencia de todas las texturas: **CC0 1.0 Universal (dominio publico)**
+https://creativecommons.org/publicdomain/zero/1.0/ — descargadas via
+`https://dl.polyhaven.org/...` en resolucion **1K JPG** (albedo + normal
+OpenGL + roughness) y comprimidas por el importador de Godot (VRAM/S3TC).
+
+| Textura | Archivos en `assets/textures/pbr/` | Uso |
+| --- | --- | --- |
+| Concrete Floor Painted | `concrete_floor_painted_{diff,nor_gl,rough}_1k.jpg` | pisos de `de_warehouse` |
+| Concrete Block Wall 02 | `concrete_block_wall_02_{diff,nor_gl,rough}_1k.jpg` | paredes/bloques |
+| Wood Planks Dirt | `wood_planks_dirt_{diff,nor_gl,rough}_1k.jpg` | cajas y crates |
+| Corrugated Iron 02 | `corrugated_iron_02_{diff,nor_gl,rough}_1k.jpg` | contenedores metalicos |
+| Painted Metal Shutter | `painted_metal_shutter_{diff,nor_gl,rough}_1k.jpg` | persianas/puertas metalicas |
+| Green Metal Rust | `green_metal_rust_{diff,nor_gl,rough}_1k.jpg` | tuberias/metal oxidado |
+| Asphalt Floor | `asphalt_floor_{diff,nor_gl,rough}_1k.jpg` | calle/exterior `dm_crossfire` |
+| Chipped Concrete | `chipped_concrete_{diff,nor_gl,rough}_1k.jpg` | sitios de bomba A/B |
+| Plywood | `plywood_{diff,nor_gl,rough}_1k.jpg` | tapas de cajas |
+| Rusty Metal 02 | `rusty_metal_02_{diff,nor_gl,rough}_1k.jpg` | plataformas/catwalks |
+
+Aplicadas en runtime por `scripts/match/map_base.gd` (triplanar mundial,
+normal map + roughness reales) a `de_warehouse` y `dm_crossfire`.
+
+### Brazos FPS — GDQuest "godot-4-FPS-arms" (https://github.com/gdquest-demos/godot-4-FPS-arms)
+
+| Asset | Licencia | Archivo |
+| --- | --- | --- |
+| Rig de brazos FPS con guantes (malla skinned + animaciones Fire/Idle/ReloadMag/ReloadTop/Walk/Shake/GroundImpact) | **MIT** https://github.com/gdquest-demos/godot-4-FPS-arms/blob/main/LICENSE | `assets/models/arms/fps_arms.glb` |
+| Shader de color por vertex-colors `arms_color.gdshader` | **MIT** (mismo repo, adaptado: guantes tactico oscuro, rim reducido) | `scripts/weapons/arms_color.gdshader` |
+
+Integracion: `scripts/weapons/viewmodel_arms.gd` instancia el rig en la
+camara del jugador local; el arma se cuelga del hueso `DEF-hand.R` via
+`BoneAttachment3D` (igual que el demo), por lo que sigue la mano en el
+retroceso y en la recarga esqueletal.
+
+### Armas realistas — shooter-asset-library (https://github.com/Touhid-HZ/shooter-asset-library)
+
+Licencia de los packs usados: **CC0 1.0** (Quaternius "Ultimate Low Poly
+Guns Pack" via https://opengameart.org/content/low-poly-guns-pack y Kenney
+Weapon Pack https://kenney.nl/assets/weapon-pack).
+
+| Modelo | Archivo en `assets/models/weapons/` |
+| --- | --- |
+| Assault Rifle (Quaternius q-guns50-assaultrifle-2) | `weapon_rifle_new.glb` |
+| Pistol (Quaternius q-guns50-pistol-5) | `weapon_pistol_new.glb` |
+| Sniper (Kenney weapon-pack `k-weapon-sniper`) | `weapon_sniper_new.glb` |
+| Scope accesorio (Quaternius q-guns50-scope-2) | `weapon_scope.glb` |
+
+Materiales PBR por malla (gunmetal metalico, polimero/madera) aplicados en
+`scripts/weapons/weapon.gd::_apply_realistic_materials()`.
+
+### Sonidos de armas reales — buddingmonkey "FreeFirearmsSFXLibrary"
+
+Repo: https://github.com/buddingmonkey/FreeFirearmsSFXLibrary — Licencia
+**CC0 1.0 Universal** (`LICENSE` en el repo). Grabaciones reales de fuego:
+recortadas (~1-2 s), mono 32 kHz, normalizadas con ffmpeg.
+
+| Sonido | Archivo | Origen |
+| --- | --- | --- |
+| Disparos de rifle (AK-47, 3 variantes) | `assets/audio/shot_rifle_{1,2,3}.ogg` | `Prepared SFX/AK-47/C_{27,28,29}P.wav` |
+| Disparos de pistol (1911, 2 variantes) | `assets/audio/shot_pistol_{1,2}.ogg` | `Prepared SFX/1911/A_{34,42}P.wav` |
+| Disparos de sniper (Mosin Nagant, 2 variantes) | `assets/audio/shot_sniper_{1,2}.ogg` | `Prepared SFX/Mosin Nagant/M_{21,26}P.wav` |
+| Rifle alternativo (AR-15) | `assets/audio/shot_rifle_ar.ogg` | `Prepared SFX/AR-15/D_24P.wav` |
+
+### Foley mecanico — generado proceduralmente para este proyecto (CC0)
+
+`mag_out`, `mag_in`, `bolt_pull`, `bolt_release`, `dry_fire`, `pin_pull`,
+`knife_swipe`, `knife_stab`, `draw`, `bounce_metal`, `bounce_concrete`,
+`bounce_dirt`, `step_concrete_1/2`, `step_metal_1/2`, `shell_drop`:
+sintetizados con Python/NumPy (tonos metalicos amortiguados + ruido
+filtrado) por `scripts/process_audio.py`. Sin contenido de terceros.
+
+### FX visuales — generados proceduralmente para este proyecto (CC0)
+
+`assets/textures/fx/muzzle_flash.png` (fogonazo), `smoke_puff.png` y
+`spark.png`: generados con NumPy/PIL en `scripts/gen_fx_textures.py`.
+Sin contenido de terceros.

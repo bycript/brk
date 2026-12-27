@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://urvm7g0lmdbl"
-path="res://.godot/imported/weapon_pistol_colormap.png-5c113c4b786cde1b7d78b4c06d5029af.ctex"
+path.s3tc="res://.godot/imported/weapon_pistol_colormap.png-5c113c4b786cde1b7d78b4c06d5029af.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5bab7115fb4200b777b20aed611dc0d2"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/weapon_pistol_colormap.png"
-dest_files=["res://.godot/imported/weapon_pistol_colormap.png-5c113c4b786cde1b7d78b4c06d5029af.ctex"]
+dest_files=["res://.godot/imported/weapon_pistol_colormap.png-5c113c4b786cde1b7d78b4c06d5029af.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

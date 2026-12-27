@@ -13,11 +13,26 @@ const EXTERNAL_DIR := "user://sounds/"
 const MAX_EXTERNAL_SECONDS := 10.0
 
 const INTERNAL_SOUNDS := [
-        "shot_rifle", "shot_pistol", "knife", "reload", "explosion",
+        "shot_rifle", "shot_pistol", "shot_sniper", "knife", "reload", "explosion",
         "beep", "beep_fast", "flash", "hit", "hurt", "footstep", "ui_click",
         "bounce", "planted", "defused", "denied", "throw",
         "jump", "land", "weapon_change",
+        # Realismo v1.3: variantes de disparo con grabaciones reales CC0 + foley mecanico.
+        "shot_rifle_1", "shot_rifle_2", "shot_rifle_3", "shot_rifle_ar",
+        "shot_pistol_1", "shot_pistol_2", "shot_sniper_1", "shot_sniper_2",
+        "mag_out", "mag_in", "bolt_pull", "bolt_release", "dry_fire",
+        "pin_pull", "knife_swipe", "knife_stab", "draw",
+        "bounce_metal", "bounce_concrete", "bounce_dirt",
+        "step_concrete_1", "step_concrete_2", "step_metal_1", "step_metal_2",
+        "shell_drop",
 ]
+## Disparos por arma para variacion aleatoria (pitch + sonido por tiro).
+const SHOT_VARIANTS := {
+        "rifle": ["shot_rifle_1", "shot_rifle_2", "shot_rifle_3"],
+        "sniper": ["shot_sniper_1", "shot_sniper_2"],
+        "pistol": ["shot_pistol_1", "shot_pistol_2"],
+}
+const STEP_VARIANTS := ["step_concrete_1", "step_concrete_2", "step_metal_1", "step_metal_2"]
 ## Extensiones soportadas por sonido interno (orden de preferencia).
 const SOUND_EXTS := [".wav", ".ogg"]
 
@@ -42,21 +57,34 @@ func has_sound(sound: String) -> bool:
 
 
 ## Reproduce un sonido no posicional (UI, avisos locales). Ruta Master.
-func play_ui(sound: String, volume_db: float = 0.0) -> void:
+func play_ui(sound: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
         var stream := _get_stream(sound)
         if stream == null:
                 return
         var p := AudioStreamPlayer.new()
         p.stream = stream
         p.volume_db = volume_db
+        p.pitch_scale = maxf(0.05, pitch)
         p.bus = "Master"
         add_child(p)
         p.play()
         p.finished.connect(p.queue_free)
 
 
+## Disparo realista: variante aleatoria del arma + leve variacion de pitch
+## por tiro (0.94 a 1.06) para que ningun disparo suene igual.
+func play_shot(weapon_id: String, pos = null, volume_db: float = 0.0) -> void:
+        var variants: Array = SHOT_VARIANTS.get(weapon_id, ["shot_" + weapon_id])
+        var sound := str(variants[randi() % variants.size()])
+        var pitch := randf_range(0.94, 1.06)
+        if pos == null:
+                play_ui(sound, volume_db, pitch)
+        else:
+                play_at_3d(sound, pos, volume_db, 90.0, pitch)
+
+
 ## Reproduce un sonido posicional en el mapa (disparos ajenos, C4, etc.). Ruta SFX.
-func play_at_3d(sound: String, pos: Vector3, volume_db: float = 0.0, max_distance: float = 45.0) -> void:
+func play_at_3d(sound: String, pos: Vector3, volume_db: float = 0.0, max_distance: float = 45.0, pitch: float = 1.0) -> void:
         var scene := get_tree().current_scene
         if scene == null:
                 return
@@ -66,6 +94,7 @@ func play_at_3d(sound: String, pos: Vector3, volume_db: float = 0.0, max_distanc
         var p := AudioStreamPlayer3D.new()
         p.stream = stream
         p.volume_db = volume_db
+        p.pitch_scale = maxf(0.05, pitch)
         p.max_distance = max_distance
         p.bus = "SFX"
         p.unit_size = 12.0

@@ -170,3 +170,26 @@ SLOT_C4,C4,C4,C4
 SPRAY_COOLDOWN,Spray on cooldown,Spray en espera,Spray em espera
 RESPAWN_FIXED,Spawn corrected: safe position,Spawn corregido: posicion segura,Spawn corrigido: posicao segura
 CHAR_UNIVERSAL,Universal,Universal,Universal
+WPN_SNIPER,Sniper Rifle,Fusil Sniper,Fuzil Sniper
+SLOT_SNIPER,Sniper,Sniper,Sniper
+SET_CROSSHAIR_SECTION,Crosshair,Mirilla,Mira
+SET_CROSSHAIR_EDITOR,Open crosshair editor,Editar mirilla,Editar mira
+CROSS_TITLE,Settings > Crosshair,Ajustes > Mirilla,Configuracoes > Mira
+CROSS_PRESET,Presets,Presets,Presets
+CROSS_PRESET_DYNAMIC,Classic dynamic,Clasica dinamica,Classica dinamica
+CROSS_PRESET_DOT,Central dot,Punto central,Ponto central
+CROSS_PRESET_CROSS,Fine cross,Cruz fina,Cruz fina
+CROSS_PRESET_TSHAPE,T-shape,T-shape (sin superior),T-shape (sem topo)
+CROSS_COLOR,Color,Color,Cor
+CROSS_SIZE,Length,Tamano,Tamanho
+CROSS_THICKNESS,Thickness,Grosor,Espessura
+CROSS_GAP,Central gap,Hueco central,Vao central
+CROSS_DOT,Center dot,Punto central,Ponto central
+CROSS_OUTLINE,Black outline,Contorno negro,Contorno preto
+CROSS_DYNAMIC,Dynamic (opens when moving/shooting),Dinamica (se abre al mover/disparar),Dinamica (abre ao mover/atirar)
+SCOPE_ZOOM_1X,ZOOM 1x  (RMB to switch),ZOOM 1x  (click der para cambiar),ZOOM 1x  (dir. p/ alternar)
+SCOPE_ZOOM_2X,ZOOM 2x  (RMB to unzoom),ZOOM 2x  (click der para quitar),ZOOM 2x  (dir. p/ remover)
+HUD_GRENADE_EQUIPPED,Grenade in hand: LMB long throw / RMB lob,Granada en mano: click izq largo / click der corto,Granada na mao: esq. longo / dir. curto
+HINT_SNIPER_ZOOM,RMB: scope 1x / 2x (sniper),Click derecho: mira 1x / 2x (sniper),Botao direito: mira 1x / 2x (sniper)
+HINT_GRENADE_THROW,In hand: LMB long throw - RMB short lob,En mano: click izq lanzamiento largo - click der corto,Na mao: esq. lancamento longo - dir. curto
+COMMON_BACK,Back,Volver,Voltar

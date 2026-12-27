@@ -4,6 +4,30 @@
 class_name WeaponDB
 
 const STATS := {
+        "sniper": {
+                "key": "WPN_SNIPER",
+                "damage": 92.0,
+                "fire_rate": 1.35,
+                "mag": 10,
+                "reserve": 30,
+                "reload_time": 2.9,
+                "spread_base": 0.12,
+                "spread_per_shot": 1.4,
+                "spread_max": 3.4,
+                "spread_recovery": 2.2,
+                "recoil": 2.4,
+                "bullet_speed": 520.0,
+                "bullet_drop": 0.16,
+                "range": 240.0,
+                "auto": false,
+                "melee": false,
+                # Zoom telescopico: niveles de FOV (0 = sin zoom). El click derecho
+                # alterna sin zoom -> 1x -> 2x. Al apuntar baja la sensibilidad y el
+                # disparo/recarga sacan el zoom (HUD dibuja la mira telescopica).
+                "scope": true,
+                "zoom_fovs": [65.0, 24.0],
+                "zoom_sens": [0.55, 0.3],
+        },
         "rifle": {
                 "key": "WPN_RIFLE",
                 "damage": 30.0,
@@ -75,7 +99,7 @@ static func get_stats(weapon_id: String) -> Dictionary:
 
 
 static func weapon_ids() -> Array:
-        return ["rifle", "pistol", "knife"]
+        return ["rifle", "sniper", "pistol", "knife"]
 
 
 static func display_name(weapon_id: String) -> String:
