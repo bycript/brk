@@ -64,7 +64,7 @@ func _run_autotest() -> void:
         _check(failures, "mapas", MapRegistry.map_ids().size() >= 2)
         _check(failures, "plugins", PluginManager.is_enabled("deathmatch"))
         _check(failures, "store", StoreManager.get_catalog("weapons").size() >= 5)
-        _check(failures, "sonidos", SoundPlayer.streams.size() >= 10)
+        _check(failures, "sonidos", SoundPlayer._paths.size() >= 10)
 
         var r := await ServerResolver.resolve("BRK-4821")
         _check(failures, "resolver_mock", bool(r.get("ok", false)))
@@ -83,7 +83,7 @@ func _run_autotest() -> void:
         _check(failures, "sprays_assets", ResourceLoader.exists("res://assets/sprays/spray_logo.png") and ResourceLoader.exists("res://assets/sprays/spray_skull.png") and ResourceLoader.exists("res://assets/sprays/spray_target.png") and ResourceLoader.exists("res://assets/sprays/spray_tag.png"))
         _check(failures, "spray_decal_script", load("res://scripts/gameplay/spray_decal.gd") != null)
         _check(failures, "radar_script", load("res://scripts/ui/radar.gd") != null)
-        _check(failures, "sonidos_nuevos", SoundPlayer.streams.has("jump") and SoundPlayer.streams.has("land") and SoundPlayer.streams.has("weapon_change"))
+        _check(failures, "sonidos_nuevos", SoundPlayer.has_sound("jump") and SoundPlayer.has_sound("land") and SoundPlayer.has_sound("weapon_change"))
         _check(failures, "texturas_mapas", ResourceLoader.exists("res://assets/textures/tex_dark.png") and ResourceLoader.exists("res://assets/textures/tex_light.png"))
         _check(failures, "personaje_universal", ResourceLoader.exists("res://assets/models/characters/character_universal.glb"))
         var um: Node = load("res://scripts/gameplay/character_model.gd").new()
@@ -120,6 +120,43 @@ func _run_autotest() -> void:
         _check(failures, "hud_metodos", hud_probe.has_method("_update_crosshair") and hud_probe.has_method("_update_slots") and hud_probe.has_method("_build_radar"))
         hud_probe.free()
         _check(failures, "traducciones_nuevas", TranslationServer.translate("SET_DISPLAY_MODE") != "SET_DISPLAY_MODE" and TranslationServer.translate("LOADING_ASSETS") != "LOADING_ASSETS" and TranslationServer.translate("SET_CAMERA_MODE") != "SET_CAMERA_MODE")
+
+
+        # --- sistemas v1.4 (modelos reales, escopeta, operadores, mapas) ---
+        _check(failures, "escopeta", WeaponDB.STATS.has("shotgun") and int(WeaponDB.STATS["shotgun"].get("pellets", 1)) > 1)
+        _check(failures, "mapas_v14", MapRegistry.MAPS.has("de_dustyard") and MapRegistry.MAPS.has("aim_range"))
+        _check(failures, "operadores_minimo", Skins.operators_for_team(Utils.TEAM_CT).size() >= 3 and Skins.operators_for_team(Utils.TEAM_T).size() >= 3)
+        _check(failures, "modelos_operadores", ResourceLoader.exists("res://assets/models/characters/char_soldier_ct.glb") and ResourceLoader.exists("res://assets/models/characters/char_soldier_t.glb") and ResourceLoader.exists("res://assets/models/characters/char_soldier.glb"))
+        _check(failures, "armas_reales_glb", ResourceLoader.exists("res://assets/models/weapons/wp/wp_ak47.glb") and ResourceLoader.exists("res://assets/models/weapons/wp/wp_p226.glb") and ResourceLoader.exists("res://assets/models/weapons/wp/wp_shotgun.glb") and ResourceLoader.exists("res://assets/models/weapons/wp/wp_m24.glb"))
+        _check(failures, "granadas_reales_glb", ResourceLoader.exists("res://assets/models/weapons/vm_hegrenade.glb") and ResourceLoader.exists("res://assets/models/weapons/vm_flashbang.glb") and ResourceLoader.exists("res://assets/models/weapons/vm_smokegrenade.glb") and ResourceLoader.exists("res://assets/models/weapons/vm_knife.glb"))
+        _check(failures, "modelos_jeh3no", ResourceLoader.exists("res://assets/models/weapons/jeh3no/pistol.glb") and ResourceLoader.exists("res://assets/models/weapons/jeh3no/assault_rifle.glb") and ResourceLoader.exists("res://assets/models/weapons/jeh3no/shotgun.glb") and ResourceLoader.exists("res://assets/models/weapons/jeh3no/sniper.glb"))
+        # Cero primitivas: las escenas de armas no contienen BoxMesh/CapsuleMesh.
+        var wp_rifle_txt := FileAccess.get_file_as_string("res://scenes/weapons/weapon_rifle.tscn")
+        var wp_grenade_txt := FileAccess.get_file_as_string("res://scenes/weapons/grenade.tscn")
+        _check(failures, "cero_primitivas_armas", not wp_rifle_txt.contains("BoxMesh") and not wp_rifle_txt.contains("CapsuleMesh") and not wp_grenade_txt.contains("SphereMesh"))
+        # Sonidos reales (indice lazy de rutas, claves con carpeta).
+        var snd := SoundPlayer._paths
+        _check(failures, "sonidos_reales_set", snd.has("real/ak47_near") and snd.has("real/mosin_near") and snd.has("real/mossberg_near") and snd.has("real/1911_near"))
+        _check(failures, "foley_mecanico", snd.has("foley/ak_magin") and snd.has("foley/pistol_slide") and snd.has("foley/shotgun_pump") and snd.has("foley/bolt_fwd"))
+        _check(failures, "pasos_impactos_reales", snd.has("steps/footstep_concrete_000") and snd.has("impacts/impact_metal_light_000") and snd.has("explosion/explosionCrunch_000"))
+        _check(failures, "sonidos_cantidad", snd.size() >= 40)
+        # Texturas PBR nuevas + HDR realista + tema Rockstar.
+        _check(failures, "texturas_pbr_v14", ResourceLoader.exists("res://assets/textures/pbr/Concrete048/color.webp") and ResourceLoader.exists("res://assets/textures/pbr/Bricks097/normal.webp"))
+        _check(failures, "hdr_cielo", ResourceLoader.exists("res://assets/env/sky_sunset.hdr"))
+        _check(failures, "tema_rockstar", ResourceLoader.exists("res://assets/ui/rockstar_theme.tres"))
+        # Operadores animados reales (TinyStrike y Magdump).
+        var cm3: Node = load("res://scripts/gameplay/character_model.gd").new()
+        cm3.build("op_t_bravo", "desert", Utils.TEAM_T)
+        var ap3: AnimationPlayer = cm3.anim_player
+        _check(failures, "operador_animado", ap3 != null and ap3.has_animation("Idle") and ap3.has_animation("Run") and ap3.has_animation("Death"))
+        cm3.free()
+        var cm4: Node = load("res://scripts/gameplay/character_model.gd").new()
+        cm4.build("op_ct_recon", "default", Utils.TEAM_CT)
+        var ap4: AnimationPlayer = cm4.anim_player
+        _check(failures, "soldado_magdump_anims", ap4 != null and ap4.has_animation("aim_idle") and ap4.has_animation("death") and ap4.has_animation("reload"))
+        cm4.free()
+        _check(failures, "pantalla_operador", load("res://scripts/ui/main_menu.gd") != null and TranslationServer.translate("OP_DEPLOY") != "OP_DEPLOY")
+        _check(failures, "props_mapa_v14", ResourceLoader.exists("res://assets/models/props/real/target.glb") and load("res://scripts/match/map_prop.gd") != null and load("res://scripts/match/range_target.gd") != null)
 
         var err := NetworkManager.start_offline("de_warehouse", "medium", 2)
         _check(failures, "offline_start", err == "")

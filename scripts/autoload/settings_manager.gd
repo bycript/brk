@@ -80,11 +80,12 @@ func set_crosshair(prop: String, value) -> void:
         settings_changed.emit()
 
 ## Elecciones visuales del jugador (Locker).
-var character_id := "male"
+var character_id := "op_ct_sgt"
 var skin_character := "default"
 var skin_rifle := "rifle_default"
 var skin_pistol := "pistol_default"
 var skin_knife := "knife_default"
+var skin_grenade := "grenade_default"
 var skin_backpack := "bp_none"
 
 
@@ -242,6 +243,7 @@ func save_settings() -> void:
         cfg.set_value("locker", "skin_rifle", skin_rifle)
         cfg.set_value("locker", "skin_pistol", skin_pistol)
         cfg.set_value("locker", "skin_knife", skin_knife)
+        cfg.set_value("locker", "skin_grenade", skin_grenade)
         cfg.set_value("locker", "skin_backpack", skin_backpack)
         cfg.save(SETTINGS_PATH)
 
@@ -275,9 +277,10 @@ func _load_settings() -> void:
         sfx_volume = float(cfg.get_value("audio", "sfx_volume", 0.8))
         player_name = str(cfg.get_value("profile", "player_name", "Player"))
         admin_token = str(cfg.get_value("profile", "admin_token", ""))
-        character_id = str(cfg.get_value("locker", "character_id", "male"))
+        character_id = str(cfg.get_value("locker", "character_id", "op_ct_sgt"))
         skin_character = str(cfg.get_value("locker", "skin_character", "default"))
         skin_rifle = str(cfg.get_value("locker", "skin_rifle", "rifle_default"))
         skin_pistol = str(cfg.get_value("locker", "skin_pistol", "pistol_default"))
         skin_knife = str(cfg.get_value("locker", "skin_knife", "knife_default"))
+        skin_grenade = str(cfg.get_value("locker", "skin_grenade", "grenade_default"))
         skin_backpack = str(cfg.get_value("locker", "skin_backpack", "bp_none"))

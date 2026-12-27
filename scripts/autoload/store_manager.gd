@@ -25,12 +25,20 @@ var catalog := {
 	],
 	"weapons": [
 		{"id": "rifle_default", "key": "SKIN_RIFLE_DEFAULT", "price": 0, "data": {"weapon": "rifle", "skin": "rifle_default"}},
+		{"id": "rifle_desert", "key": "SKIN_RIFLE_DESERT", "price": 1000, "data": {"weapon": "rifle", "skin": "rifle_desert"}},
+		{"id": "rifle_carbon", "key": "SKIN_RIFLE_CARBON", "price": 1000, "data": {"weapon": "rifle", "skin": "rifle_carbon"}},
 		{"id": "rifle_arctic", "key": "SKIN_RIFLE_ARCTIC", "price": 1200, "data": {"weapon": "rifle", "skin": "rifle_arctic"}},
 		{"id": "rifle_gold", "key": "SKIN_RIFLE_GOLD", "price": 2400, "data": {"weapon": "rifle", "skin": "rifle_gold"}},
 		{"id": "pistol_default", "key": "SKIN_PISTOL_DEFAULT", "price": 0, "data": {"weapon": "pistol", "skin": "pistol_default"}},
 		{"id": "pistol_carbon", "key": "SKIN_PISTOL_CARBON", "price": 900, "data": {"weapon": "pistol", "skin": "pistol_carbon"}},
 		{"id": "knife_default", "key": "SKIN_KNIFE_DEFAULT", "price": 0, "data": {"weapon": "knife", "skin": "knife_default"}},
 		{"id": "knife_rose", "key": "SKIN_KNIFE_ROSE", "price": 900, "data": {"weapon": "knife", "skin": "knife_rose"}},
+	],
+	"grenades": [
+		{"id": "grenade_default", "key": "SKIN_GRENADE_DEFAULT", "price": 0, "data": {"skin": "grenade_default"}},
+		{"id": "grenade_black", "key": "SKIN_GRENADE_BLACK", "price": 700, "data": {"skin": "grenade_black"}},
+		{"id": "grenade_desert", "key": "SKIN_GRENADE_DESERT", "price": 700, "data": {"skin": "grenade_desert"}},
+		{"id": "grenade_urban", "key": "SKIN_GRENADE_URBAN", "price": 700, "data": {"skin": "grenade_urban"}},
 	],
 	"backpacks": [
 		{"id": "bp_none", "key": "SKIN_BP_NONE", "price": 0, "data": {"skin": "bp_none"}},
@@ -138,6 +146,8 @@ func equip_item(item_id: String) -> bool:
 				SettingsManager.skin_pistol = str(d["skin"])
 			"knife":
 				SettingsManager.skin_knife = str(d["skin"])
+	elif d.has("skin") and str(d["skin"]).begins_with("grenade_"):
+		SettingsManager.skin_grenade = str(d["skin"])
 	elif d.has("skin"):
 		SettingsManager.skin_backpack = str(d["skin"])
 	SettingsManager.save_settings()

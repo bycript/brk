@@ -71,10 +71,10 @@ func _on_hit(res: Dictionary) -> void:
                 # Blancos del campo de practica: se abaten al recibir el impacto.
                 if zone == "target":
                         var n: Node = col
-                        while n != null and not (n is RangeTarget):
+                        while n != null and not n.has_method("register_hit"):
                                 n = n.get_parent()
                         if n != null:
-                                (n as RangeTarget).register_hit()
+                                n.call("register_hit")
                         return
                 var victim: Node = (col as Area3D).get_meta("owner_player")
                 if victim != null and victim != shooter and victim.alive and shooter != null:

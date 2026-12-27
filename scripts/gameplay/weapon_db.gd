@@ -64,6 +64,25 @@ const STATS := {
                 "auto": false,
                 "melee": false,
         },
+        "shotgun": {
+                "key": "WPN_SHOTGUN",
+                "damage": 18.0,
+                "fire_rate": 0.9,
+                "mag": 7,
+                "reserve": 28,
+                "reload_time": 2.8,
+                "spread_base": 1.6,
+                "spread_per_shot": 0.5,
+                "spread_max": 4.2,
+                "spread_recovery": 2.4,
+                "recoil": 1.9,
+                "bullet_speed": 220.0,
+                "bullet_drop": 0.9,
+                "range": 45.0,
+                "auto": false,
+                "melee": false,
+                "pellets": 8,
+        },
         "knife": {
                 "key": "WPN_KNIFE",
                 "damage": 55.0,
@@ -99,7 +118,7 @@ static func get_stats(weapon_id: String) -> Dictionary:
 
 
 static func weapon_ids() -> Array:
-        return ["rifle", "sniper", "pistol", "knife"]
+        return ["rifle", "sniper", "shotgun", "pistol", "knife"]
 
 
 static func display_name(weapon_id: String) -> String:

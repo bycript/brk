@@ -282,7 +282,7 @@ func server_register_bot(bot_name: String, team: int, difficulty: String) -> int
         var bot_id := BOT_ID_BASE + _bot_counter
         var info := _sanitize_info({
                 "name": bot_name,
-                "character_id": "male" if randf() < 0.7 else "female",
+                "character_id": _random_bot_operator(team),
         })
         info["team"] = team
         info["is_bot"] = true
@@ -291,6 +291,18 @@ func server_register_bot(bot_name: String, team: int, difficulty: String) -> int
         rpc("rpc_player_joined", bot_id, info)
         GameEvents.player_list_changed.emit()
         return bot_id
+
+
+## Operador aleatorio REAL para bots (soldados de TinyStrike / Magdump).
+func _random_bot_operator(team: int) -> String:
+        var pool: Array = []
+        for op_id in Skins.OPERATORS:
+                var op: Dictionary = Skins.OPERATORS[op_id]
+                if int(op.get("team", 0)) == team and team != 0:
+                        pool.append(op_id)
+        if pool.is_empty():
+                pool = ["male", "female"]
+        return str(pool[randi() % pool.size()])
 
 
 func server_unregister_bot(bot_id: int) -> void:
@@ -377,6 +389,7 @@ func _local_info() -> Dictionary:
                 "skin_rifle": SettingsManager.skin_rifle,
                 "skin_pistol": SettingsManager.skin_pistol,
                 "skin_knife": SettingsManager.skin_knife,
+                "skin_grenade": SettingsManager.skin_grenade,
                 "skin_backpack": SettingsManager.skin_backpack,
                 "is_bot": false,
                 "admin": false,
@@ -393,6 +406,7 @@ func _sanitize_info(info: Dictionary) -> Dictionary:
                 "skin_rifle": str(info.get("skin_rifle", "rifle_default")),
                 "skin_pistol": str(info.get("skin_pistol", "pistol_default")),
                 "skin_knife": str(info.get("skin_knife", "knife_default")),
+                "skin_grenade": str(info.get("skin_grenade", "grenade_default")),
                 "skin_backpack": str(info.get("skin_backpack", "bp_none")),
                 "is_bot": bool(info.get("is_bot", false)),
                 "admin": bool(info.get("admin", false)),
