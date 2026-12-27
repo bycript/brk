@@ -73,7 +73,7 @@ func _run_autotest() -> void:
         _check(failures, "pantalla_carga", load("res://scenes/ui/loading_screen.tscn") != null)
         _check(failures, "logo", ResourceLoader.exists("res://assets/ui/logo_broke_strike.png"))
         _check(failures, "display_mode_default", SettingsManager.display_mode == "fullscreen")
-        _check(failures, "modelos_personaje", ResourceLoader.exists("res://assets/models/characters/character_male.glb") and ResourceLoader.exists("res://assets/models/characters/character_female.glb"))
+        _check(failures, "modelos_personaje", ResourceLoader.exists("res://assets/models/characters/char_soldier_ct.glb") and ResourceLoader.exists("res://assets/models/characters/char_soldier_t.glb") and ResourceLoader.exists("res://assets/models/characters/char_soldier.glb"))
         _check(failures, "modelos_armas", ResourceLoader.exists("res://assets/models/weapons/weapon_rifle.glb") and ResourceLoader.exists("res://assets/models/weapons/c4_pack.glb"))
 
         # --- sistemas v1.2 (camara 1P/3P, sprays, respawn, universal, HUD) ---
@@ -85,11 +85,11 @@ func _run_autotest() -> void:
         _check(failures, "radar_script", load("res://scripts/ui/radar.gd") != null)
         _check(failures, "sonidos_nuevos", SoundPlayer.has_sound("jump") and SoundPlayer.has_sound("land") and SoundPlayer.has_sound("weapon_change"))
         _check(failures, "texturas_mapas", ResourceLoader.exists("res://assets/textures/tex_dark.png") and ResourceLoader.exists("res://assets/textures/tex_light.png"))
-        _check(failures, "personaje_universal", ResourceLoader.exists("res://assets/models/characters/character_universal.glb"))
+        _check(failures, "sin_maniquies_cuadrados", not ResourceLoader.exists("res://assets/models/characters/character_male.glb") and not ResourceLoader.exists("res://assets/models/characters/character_female.glb") and not ResourceLoader.exists("res://assets/models/characters/character_universal.glb"))
         var um: Node = load("res://scripts/gameplay/character_model.gd").new()
-        um.build("universal", "default", Utils.TEAM_T)
+        um.build("op_ct_recon", "default", Utils.TEAM_T)
         var uap: AnimationPlayer = um.anim_player
-        _check(failures, "universal_animaciones", uap != null and uap.has_animation("Pistol_Reload") and uap.has_animation("Death01") and uap.has_animation("Crouch_Idle") and uap.has_animation("Jump"))
+        _check(failures, "soldado_mp_animaciones", uap != null and uap.has_animation("reload") and uap.has_animation("death") and uap.has_animation("aim_crouch_idle") and uap.has_animation("aim_crouch_walk"))
         _check(failures, "model_reset_anim", um.has_method("reset_animation"))
         um.free()
         _check(failures, "loot_script", load("res://scripts/gameplay/loot_pickup.gd") != null)
@@ -109,11 +109,11 @@ func _run_autotest() -> void:
         _check(failures, "props_mapa", ResourceLoader.exists("res://assets/models/props/shipping-container-a.glb"))
         _check(failures, "font_menu", ResourceLoader.exists("res://assets/ui/fonts_archivo_black.ttf"))
         var cm2: Node = load("res://scripts/gameplay/character_model.gd").new()
-        cm2.build("male", "default", Utils.TEAM_CT)
+        cm2.build("op_ct_hawk", "navy", Utils.TEAM_CT)
         var ap: AnimationPlayer = cm2.anim_player
-        _check(failures, "personaje_animado", ap != null and ap.has_animation("walk") and ap.has_animation("die") and ap.has_animation("holding-both-shoot"))
+        _check(failures, "personaje_animado", ap != null and ap.has_animation("Run") and ap.has_animation("Death") and ap.has_animation("Idle_Shoot"))
         if ap != null:
-                var die_anim := ap.get_animation("die")
+                var die_anim := ap.get_animation("Death")
                 _check(failures, "anim_muerte_valida", die_anim != null and die_anim.length >= 0.3)
         cm2.free()
         var hud_probe: Node = load("res://scripts/ui/hud.gd").new()
@@ -140,6 +140,25 @@ func _run_autotest() -> void:
         _check(failures, "foley_mecanico", snd.has("foley/ak_magin") and snd.has("foley/pistol_slide") and snd.has("foley/shotgun_pump") and snd.has("foley/bolt_fwd"))
         _check(failures, "pasos_impactos_reales", snd.has("steps/footstep_concrete_000") and snd.has("impacts/impact_metal_light_000") and snd.has("explosion/explosionCrunch_000"))
         _check(failures, "sonidos_cantidad", snd.size() >= 40)
+        # Validacion REAL del pipeline de audio (pedido v1.7): cada disparo y
+        # foley mecanico debe cargar (stream != null) y durar > 0.05 s.
+        var audio_bad: Array = []
+        for wkey in WeaponDB.weapon_ids():
+                if SoundPlayer.SHOT_SETS.has(wkey):
+                        for variant in SoundPlayer.SHOT_SETS[wkey].values():
+                                for snd_key in variant:
+                                        var st: AudioStream = SoundPlayer._get_stream(str(snd_key))
+                                        if st == null or st.get_length() <= 0.05:
+                                                audio_bad.append(str(snd_key))
+        for mech in SoundPlayer._paths.keys():
+                if not mech.begins_with("foley/") and not mech.begins_with("steps/"):
+                        continue
+                var st2: AudioStream = SoundPlayer._get_stream(mech)
+                if st2 == null or st2.get_length() <= 0.05:
+                        audio_bad.append(mech)
+        print("[Bootstrap] audio validado: %d disparos/foley, fallas: %s" % [
+                        SoundPlayer._paths.size(), str(audio_bad)])
+        _check(failures, "audio_carga_y_duracion", audio_bad.is_empty())
         # Texturas PBR nuevas + HDR realista + tema Rockstar.
         _check(failures, "texturas_pbr_v14", ResourceLoader.exists("res://assets/textures/pbr/Concrete048/color.webp") and ResourceLoader.exists("res://assets/textures/pbr/Bricks097/normal.webp"))
         _check(failures, "hdr_cielo", ResourceLoader.exists("res://assets/env/sky_sunset.hdr"))
@@ -314,6 +333,93 @@ func _run_autotest() -> void:
                         _check(failures, "smoke_registrada", GameEvents.smoke_zones.size() > 0)
                         smoke.queue_free()
                         await get_tree().create_timer(0.1).timeout
+
+        # --- v1.7: mapas nuevos de repos externos (cargo yard / jeheno range) ---
+        # Se instancian fuera del match activo: grupos, spawns libres y grafo
+        # de navegacion con enlaces (los bots dependen del grafo).
+        var saved_map: Node = GameEvents.current_map
+        var saved_mm: Node = GameEvents.match_manager
+        for new_map in ["dm_cargo_yard", "dm_jeheno_range"]:
+                var mscene: PackedScene = load(MapRegistry.scene_path(str(new_map)))
+                _check(failures, "scene_" + str(new_map), mscene != null)
+                # Mundo propio (own_world_3d): la geometria del mapa en prueba
+                # NO debe mezclarse con la del match activo ni con actores.
+                var vp := SubViewport.new()
+                vp.own_world_3d = true
+                vp.size = Vector2i(64, 64)
+                get_tree().root.add_child(vp)
+                var minst: Node = mscene.instantiate()
+                vp.add_child(minst)
+                await get_tree().create_timer(0.6).timeout
+                var ctn: int = get_tree().get_nodes_in_group("spawn_ct").size()
+                var tn: int = get_tree().get_nodes_in_group("spawn_t").size()
+                var wpn: int = get_tree().get_nodes_in_group("waypoints").size()
+                _check(failures, "grupos_" + str(new_map), ctn >= 4 and tn >= 4 and wpn >= 8)
+                var nl := 0
+                var links_v = minst.get("nav_links")
+                if links_v != null:
+                        for k in links_v:
+                                nl += links_v[k].size()
+                _check(failures, "nav_" + str(new_map), nl / 2 >= wpn)
+                var space2: PhysicsDirectSpaceState3D = (minst as Node3D).get_world_3d().direct_space_state
+                var blocked := 0
+                for gname in ["spawn_ct", "spawn_t"]:
+                        # SOLO los marcadores de ESTE mapa (los grupos son
+                        # globales y el mapa de_warehouse activo comparte grupos).
+                        for n in minst.find_children("*", "Node3D", true, false):
+                                if not (n as Node).is_in_group(gname):
+                                        continue
+                                var p: Vector3 = (n as Node3D).global_position
+                                var q := PhysicsShapeQueryParameters3D.new()
+                                var cap2 := CapsuleShape3D.new()
+                                cap2.radius = 0.35
+                                cap2.height = 1.75
+                                q.shape = cap2
+                                q.transform = Transform3D(Basis.IDENTITY, p + Vector3(0, 0.95, 0))
+                                q.collision_mask = 1
+                                if not space2.intersect_shape(q, 4).is_empty():
+                                        blocked += 1
+                _check(failures, "spawns_libres_" + str(new_map), blocked == 0)
+                minst.queue_free()
+                vp.queue_free()
+                await get_tree().create_timer(0.25).timeout
+        # Restaurar referencias del match activo (map_base._ready las pisa).
+        GameEvents.current_map = saved_map
+        GameEvents.match_manager = saved_mm
+
+        # --- v1.7: personajes humanos, prompt de loot, pose 3P, sniper ---
+        var op_bad: Array = []
+        for op_id in Skins.OPERATORS.keys():
+                var op: Dictionary = Skins.OPERATORS[op_id]
+                var mid := str(op.get("model", ""))
+                if not CharacterModel.MODEL_PATHS.has(mid):
+                        op_bad.append(str(op_id) + ":" + mid)
+                var opath := str(CharacterModel.MODEL_PATHS.get(mid, ""))
+                if opath != "" and not ResourceLoader.exists(opath):
+                        op_bad.append(str(op_id) + ":falta_glb")
+        _check(failures, "operadores_solo_humanos_glb", op_bad.is_empty())
+        _check(failures, "sin_operadores_maniqui",
+                        not Skins.OPERATORS.has("male") and not Skins.OPERATORS.has("female")
+                        and not Skins.OPERATORS.has("universal")
+                        and not Skins.OPERATORS.has("op_ct_angel") and not Skins.OPERATORS.has("op_t_kilo"))
+        var cm5: Node = load("res://scripts/gameplay/character_model.gd").new()
+        cm5.build("op_ct_tac", "default", Utils.TEAM_CT)
+        var ap5: AnimationPlayer = cm5.anim_player
+        _check(failures, "tac_soldier_retarget", ap5 != null
+                        and ap5.has_animation("aim_idle") and ap5.has_animation("aim_crouch_walk")
+                        and ap5.has_animation("death") and ap5.has_animation("reload"))
+        cm5.free()
+        var pl_probe2: Node = load("res://scripts/player/player.gd").new()
+        _check(failures, "pose_3p_armas", pl_probe2.has_method("_pose_weapons_3p"))
+        pl_probe2.free()
+        _check(failures, "prompt_loot_traducido",
+                        TranslationServer.translate("LOOT_PICKUP_PROMPT") != "LOOT_PICKUP_PROMPT"
+                        and TranslationServer.translate("LOOT_SWAP_PROMPT") != "LOOT_SWAP_PROMPT")
+        _check(failures, "mapas_v17", MapRegistry.MAPS.has("dm_cargo_yard") and MapRegistry.MAPS.has("dm_jeheno_range"))
+        _check(failures, "selector_camara_menu", load("res://scripts/ui/main_menu.gd") != null
+                        and TranslationServer.translate("SET_CAMERA_MODE") != "SET_CAMERA_MODE"
+                        and TranslationServer.translate("CAMERA_1P") != "CAMERA_1P"
+                        and TranslationServer.translate("CAMERA_3P") != "CAMERA_3P")
 
         if failures.is_empty():
                 print("[Bootstrap] AUTOTEST PASS")

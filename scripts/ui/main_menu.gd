@@ -51,7 +51,7 @@ var _op_selected := ""
 var _op_vp: SubViewport = null
 var _op_cam: Camera3D = null
 var _op_model_root: Node3D = null
-var _op_rotation := 0.0
+var _op_rotation := PI  # arranca mostrando el FRENTE del operador
 var _op_grid: GridContainer = null
 var _op_info_label: Label = null
 var _home_grid: GridContainer = null
@@ -553,6 +553,20 @@ func _difficulty_option() -> OptionButton:
 
 
 ## ------------------------------------------------------------- Play Offline
+## Selector visible de Modo de Camara (1ra / 3ra persona). Pedido v1.7:
+## aparte de Settings, se muestra en Play Offline / Create Server y en la
+## pantalla DEPLOY, y dentro de la partida se alterna en caliente con V.
+func _camera_option() -> OptionButton:
+        var ob := OptionButton.new()
+        ob.add_item(TranslationServer.translate("CAMERA_1P"))
+        ob.add_item(TranslationServer.translate("CAMERA_3P"))
+        ob.select(0 if SettingsManager.camera_mode != "3p" else 1)
+        ob.item_selected.connect(func(idx: int) -> void:
+                SettingsManager.set_camera_mode("1p" if idx == 0 else "3p")
+        )
+        return ob
+
+
 func _page_offline() -> Control:
         var vbox := VBoxContainer.new()
         vbox.add_theme_constant_override("separation", 12)
@@ -567,6 +581,8 @@ func _page_offline() -> Control:
         bots.max_value = 5
         bots.value = 3
         vbox.add_child(_field_row("COMMON_BOTS_PER_TEAM", bots))
+        var cam_ob := _camera_option()
+        vbox.add_child(_field_row("SET_CAMERA_MODE", cam_ob))
 
         var start := Button.new()
         start.text = TranslationServer.translate("OFFLINE_START")
@@ -676,6 +692,9 @@ func _page_create() -> Control:
         bots.max_value = 5
         bots.value = 2
         vbox.add_child(_field_row("COMMON_BOTS_PER_TEAM", bots))
+
+        var cam_ob2 := _camera_option()
+        vbox.add_child(_field_row("SET_CAMERA_MODE", cam_ob2))
 
         var pw := LineEdit.new()
         pw.secret = true
@@ -821,6 +840,10 @@ func _page_operator() -> Control:
         _op_info_label.add_theme_font_size_override("font_size", 13)
         _op_info_label.add_theme_color_override("font_color", Color.WHITE)
         right.add_child(_op_info_label)
+
+        # Modo de camara para la partida que va a arrancar (1P / 3P).
+        var cam_ob3 := _camera_option()
+        right.add_child(_field_row("SET_CAMERA_MODE", cam_ob3))
 
         var deploy := Button.new()
         deploy.text = TranslationServer.translate("OP_DEPLOY")

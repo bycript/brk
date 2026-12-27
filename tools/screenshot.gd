@@ -1,12 +1,12 @@
 ## Herramienta de captura de pantalla para verificacion visual local.
 ## Uso:
 ##   xvfb-run -a godot --path . --rendering-driver opengl3 -s tools/screenshot.gd -- <modo> <salida.png>
-## Modos: character_male | character_female | menu | map_warehouse | map_crossfire
+## Modos: soldier_ct | soldier_t | soldier_mp | soldier_tac | menu | map_warehouse | map_cargo_yard | map_crossfire
 extends SceneTree
 
 const GRENADE_SCENE := "res://scenes/weapons/grenade.tscn"
 
-var mode := "character_male"
+var mode := "soldier_ct"
 var out_path := "/tmp/render/shot.png"
 var _frames := 0
 
@@ -26,14 +26,16 @@ func _initialize() -> void:
         # compilen y el HUD/mapas funcionen igual que en el juego real.
         _register_autoloads()
         match mode:
-                "character_male":
-                        _scene_character("res://assets/models/characters/character_male.glb", "walk")
-                "character_male_die":
-                        _scene_character("res://assets/models/characters/character_male.glb", "die")
-                "character_female":
-                        _scene_character("res://assets/models/characters/character_female.glb", "sprint")
-                "character_hold":
-                        _scene_character("res://assets/models/characters/character_male.glb", "holding-both-shoot")
+                "soldier_ct":
+                        _scene_character("res://assets/models/characters/char_soldier_ct.glb", "Run")
+                "soldier_t":
+                        _scene_character("res://assets/models/characters/char_soldier_t.glb", "Run_Gun")
+                "soldier_mp":
+                        _scene_character("res://assets/models/characters/char_soldier.glb", "aim_run")
+                "soldier_tac":
+                        _scene_character("res://assets/models/characters/char_soldier_tac.glb", "aim_walk")
+                "soldier_ct_die":
+                        _scene_character("res://assets/models/characters/char_soldier_ct.glb", "Death")
                 "character_weapon":
                         _scene_character_weapon()
                 "weapons":
@@ -52,6 +54,18 @@ func _initialize() -> void:
                         change_scene_to_file("res://scenes/maps/de_warehouse.tscn")
                 "map_crossfire_top":
                         change_scene_to_file("res://scenes/maps/dm_crossfire.tscn")
+                "map_cargo_yard":
+                        change_scene_to_file("res://scenes/maps/dm_cargo_yard.tscn")
+                "map_jeheno_range":
+                        change_scene_to_file("res://scenes/maps/dm_jeheno_range.tscn")
+                "match_3p":
+                        # Partida real offline: verifica visualmente bots de
+                        # frente y el agarre 3P del arma (pose determinista).
+                        # NOTA: en modo -s los autoloads no son identificadores
+                        # de compilacion: obtenerlos por nodo.
+                        var nm := root.get_node_or_null("NetworkManager")
+                        if nm != null:
+                                nm.call("start_offline", "de_warehouse", "easy", 1)
                 "viewmodel_rifle":
                         _scene_viewmodel("rifle")
                 "viewmodel_sniper":
@@ -83,6 +97,40 @@ func _initialize() -> void:
                 "weapon_only":
                         _scene_weapon_only()
 
+
+
+## Prepara la escena 3P: jugador local en tercera persona y un bot delante
+## mirando hacia la camara (para verificar facing y agarre del arma).
+func _setup_match_3p() -> void:
+        var ge: Node = root.get_node_or_null("GameEvents")
+        var nm: Node = root.get_node_or_null("NetworkManager")
+        if ge == null or nm == null:
+                return
+        var mm: Node = ge.get("match_manager")
+        if mm == null:
+                print("[shot] sin match_manager")
+                return
+        var local: Node = mm.actors.get(nm.call("local_id"))
+        if local == null:
+                print("[shot] sin jugador local")
+                return
+        var bot: Node = null
+        for pid in mm.actors:
+                var a: Node = mm.actors[pid]
+                if a.is_bot and a != local:
+                        bot = a
+                        break
+        if bot == null:
+                print("[shot] sin bots")
+                return
+        local.set_camera_mode("3p", false)
+        # Bot 2.5 m al frente del jugador, mirando hacia el (para ver su cara
+        # y su arma apuntando a la camara).
+        bot.global_position = local.global_position + Vector3(0, 0, -2.6)
+        bot.look_yaw = PI
+        bot.rotation.y = PI
+        bot.velocity = Vector3.ZERO
+        print("[shot] match_3p preparado: local=%s bot=%s" % [local.name, bot.name])
 
 
 ## Registra los autoloads del proyecto (mismo orden que project.godot).
@@ -400,6 +448,10 @@ func _process(_delta: float) -> bool:
                 wait_frames = 220
         if mode.begins_with("map_") and not mode.ends_with("_top"):
                 wait_frames = 170
+        if mode == "match_3p":
+                wait_frames = 130
+                if _frames == 100:
+                        _setup_match_3p()
         if _frames == wait_frames:
                 var img := root.get_viewport().get_texture().get_image()
                 DirAccess.make_dir_recursive_absolute(out_path.get_base_dir())

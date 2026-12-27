@@ -163,6 +163,8 @@ func _act(delta: float, mm: Node) -> void:
         if target != null:
                 _combat(delta)
         else:
+                # Sin objetivo: nunca queda agachado de la pelea anterior.
+                player.in_crouch = false
                 _navigate(delta)
                 _objective_holds(mm)
 
@@ -190,6 +192,12 @@ func _combat(delta: float) -> void:
         if strafe_timer <= 0.0:
                 strafe_timer = randf_range(0.7, 1.5)
                 strafe_dir = 1.0 if randf() < 0.5 else -1.0
+                # Crouch tactico: bots medium/hard se AGACHAN mientras disparan
+                # (mantienen Ctrl virtual = hold, como un humano). Se levantan
+                # al cambiar de rafaga o si el objetivo esta muy cerca.
+                var dist := player.global_position.distance_to(target.global_position)
+                player.in_crouch = float(p["strafe"]) > 0.3 and dist > 8.0 \
+                                and randf() < (0.35 if difficulty == "hard" else 0.2)
         player.in_move = Vector2(strafe_dir * float(p["strafe"]), 0.0)
         # Fuego en rafagas con pausas.
         if pause_left > 0.0:
@@ -200,6 +208,7 @@ func _combat(delta: float) -> void:
                 if burst_left <= 0.0:
                         burst_left = float(p["burst"])
                         pause_left = float(p["pause"])
+                        player.in_crouch = false  # fin de la rafaga: se levanta
 
 
 func _navigate(delta: float) -> void:

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bxcoi20up1ysc"
-path="res://.godot/imported/character_universal.glb-0ce2f7e6e8f5e880ee626331d32613d0.scn"
+uid="uid://dcyj0fmm0ily0"
+path="res://.godot/imported/dahoom_cargo_yard.glb-35938876cbd6a9cb9a52605ea0e0933e.scn"
 
 [deps]
 
-source_file="res://assets/models/characters/character_universal.glb"
-dest_files=["res://.godot/imported/character_universal.glb-0ce2f7e6e8f5e880ee626331d32613d0.scn"]
+source_file="res://assets/models/maps/dahoom_cargo_yard.glb"
+dest_files=["res://.godot/imported/dahoom_cargo_yard.glb-35938876cbd6a9cb9a52605ea0e0933e.scn"]
 
 [params]
 

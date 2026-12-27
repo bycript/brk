@@ -298,11 +298,11 @@ func server_register_bot(bot_name: String, team: int, difficulty: String) -> int
 ## los operadores estilo RCON (mp_soldier, soldado Magdump): op_ct_recon /
 ## op_t_coyote. Los demas siguen en el Locker para el jugador humano.
 func _random_bot_operator(team: int) -> String:
-        var rcon_ct := ["op_ct_recon"]
-        var rcon_t := ["op_t_coyote"]
+        var rcon_ct := ["op_ct_recon", "op_ct_sgt", "op_ct_tac"]
+        var rcon_t := ["op_t_coyote", "op_t_bravo", "op_t_raider", "op_t_ghost"]
         var pool: Array = rcon_ct if team == Utils.TEAM_CT else rcon_t
         if pool.is_empty():
-                pool = ["male", "female"]
+                pool = ["op_ct_recon", "op_t_coyote"]
         return str(pool[randi() % pool.size()])
 
 
@@ -402,7 +402,7 @@ func _local_info() -> Dictionary:
 func _sanitize_info(info: Dictionary) -> Dictionary:
         return {
                 "name": Utils.sanitize_text(str(info.get("name", "Player")), 16),
-                "character_id": str(info.get("character_id", "male")),
+                "character_id": str(info.get("character_id", "op_ct_recon")),
                 "skin_character": str(info.get("skin_character", "default")),
                 "skin_rifle": str(info.get("skin_rifle", "rifle_default")),
                 "skin_pistol": str(info.get("skin_pistol", "pistol_default")),

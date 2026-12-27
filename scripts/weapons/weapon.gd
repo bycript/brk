@@ -120,6 +120,14 @@ var _flash_sprite: MeshInstance3D = null
 var _muzzle_tip: Node3D = null
 var _mag_node: Node3D = null
 var _orientation_checked := false
+var _orient_retries := 0
+## Anclas de agarre (v1.7): puntos deterministas dentro del nodo arma.
+## GripPoint = empunadura (origen del arma: el pivot se centra ahi),
+## ForegripPoint = guardamanos (donde apoya la mano izquierda en rifle /
+## sniper / escopeta) y MuzzlePoint = punta del canion (-Z).
+var grip_point: Node3D = null
+var foregrip_point: Node3D = null
+var muzzle_point: Node3D = null
 
 
 func setup(player: Node, skin_id: String) -> void:
@@ -185,7 +193,51 @@ func _build_visual() -> void:
                         # Referencias para la recarga realista (cargador que cae)
                         # y el chequeo de orientacion en runtime.
                         _mag_node = _find_mag_node(inst)
+                        _build_grip_anchors()
                         call_deferred("_validate_orientation")
+
+
+## Crea los Marker3D de agarre dentro del arma (posiciones YA en el espacio
+## del nodo arma, con el pivot en la empuadura). ForegripPoint queda a lo
+## largo del canion (~55% hacia la punta) y algo por debajo: ahi apoya la
+## mano izquierda. MuzzlePoint replica la punta detectada del GLB.
+func _build_grip_anchors() -> void:
+        grip_point = Marker3D.new()
+        grip_point.name = "GripPoint"
+        add_child(grip_point)
+        var aabb := _merged_aabb(_model_inst) if _model_inst != null else AABB(Vector3(-0.2, -0.2, -0.2), Vector3(0.4, 0.4, 0.4))
+        var muzzle_z := -aabb.size.z * 0.5
+        if _muzzle_tip != null and _model_inst != null:
+                var xf := _accumulated_xform(_model_inst, _muzzle_tip)
+                muzzle_z = clampf(xf.origin.z * float(MODEL_TUNE.get(weapon_id, {}).get("scale", 1.0)) + _model_inst.position.z, -aabb.size.z, 0.0)
+        foregrip_point = Marker3D.new()
+        foregrip_point.name = "ForegripPoint"
+        foregrip_point.position = Vector3(0.0, -0.015, lerpf(-0.02, muzzle_z, 0.55))
+        add_child(foregrip_point)
+        muzzle_point = Marker3D.new()
+        muzzle_point.name = "MuzzlePoint"
+        muzzle_point.position = Vector3(0.0, 0.0, muzzle_z - 0.02)
+        add_child(muzzle_point)
+
+
+## Direccion global del canion (desde la empuadura hacia MuzzlePoint).
+func muzzle_global_dir() -> Vector3:
+        var ref: Node3D = muzzle_point if muzzle_point != null else foregrip_point
+        if ref == null or not is_inside_tree():
+                return Vector3.ZERO
+        var d: Vector3 = ref.global_position - global_position
+        d.y *= 0.35
+        if d.length_squared() < 0.0001:
+                return Vector3.ZERO
+        return d.normalized()
+
+
+## Punto global del canion (para trazadoras/fogonazo de terceros).
+func muzzle_global_pos() -> Vector3:
+        var ref: Node3D = muzzle_point if muzzle_point != null else foregrip_point
+        if ref != null and is_inside_tree():
+                return ref.global_position
+        return global_position
 
 
 func _grip_reference(inst: Node3D, aabb: AABB) -> Vector3:
@@ -403,27 +455,53 @@ func _validate_orientation() -> void:
         if _orientation_checked or _muzzle_tip == null or _model_inst == null \
                         or not is_inside_tree():
                 return
-        # Esperar a que el modelo este montado en la mano (pose final).
-        _orientation_checked = true
-        var dir := _muzzle_local_dir()
-        if dir == Vector3.ZERO:
+        # Esperar a que el modelo este montado en la mano (pose final): la
+        # validacion corre despues del attach al rig de brazos. Si el rig
+        # todavia no esta listo, re-intentar en el proximo frame (hasta 5).
+        if _arms != null and not _arms.is_node_ready():
+                _orient_retries += 1
+                if _orient_retries < 5:
+                        call_deferred("_validate_orientation")
                 return
-        var desired := Vector3(0, 0, -1)
+        _orientation_checked = true
+        # Frecho REAL del arma en global (para el viewmodel local es el frente
+        # de la camara: comparten la transform de la Head).
+        var desired := (-global_transform.basis.z).normalized()
+        var dir := _muzzle_global_dir_checked()
+        if dir == Vector3.ZERO:
+                dir = _muzzle_local_dir()
+                if dir == Vector3.ZERO:
+                        return
         var dotv := dir.dot(desired)
         if dotv < 0.9:
                 # Invertida o cruzada: probar el giro de 180 grados en yaw.
                 _model_inst.rotation = Basis(Vector3.UP, PI) * _model_inst.rotation
-                var dir2 := _muzzle_local_dir()
+                var dir2 := _muzzle_global_dir_checked()
                 if dir2 != Vector3.ZERO and dir2.dot(desired) < dotv:
                         # El giro empeoro: revertir.
                         _model_inst.rotation = Basis(Vector3.UP, PI) * _model_inst.rotation
                         dotv = dir2.dot(desired)
-                print("[Weapon] orientacion corregida: %s (dot %.2f)" % [weapon_id, dotv])
+                if dotv < 0.9:
+                        print("[Weapon] aviso: %s no se pudo alinear (dot %.2f)" % [weapon_id, dotv])
+                        return
+        print("[Weapon] orientacion verificada: %s (dot %.2f)" % [weapon_id, dotv])
 
 
-## Direccion del canion en el espacio del nodo arma (de la empuadura a la
-## punta, con la componente vertical amortiguada). Modelos sin nodo Muzzle
-## usan el eje detectado por la heuristica geometrica (_model_axis_dir).
+## Direccion del canion en el ESPACIO GLOBAL: para el viewmodel local compara
+## contra el frente REAL de la camara (el arma cuelga bajo Head con rotacion
+## identidad, su -Z == frente de camara); esto detecta el "arma al reves"
+## aunque la pose del hueso la rote. Vertical amortiguada como en local.
+func _muzzle_global_dir_checked() -> Vector3:
+        if _muzzle_tip == null or not is_inside_tree():
+                return Vector3.ZERO
+        var tip_g: Vector3 = _muzzle_tip.global_position
+        var d := tip_g - global_position
+        d.y *= 0.35
+        if d.length_squared() < 0.0001:
+                return Vector3.ZERO
+        return d.normalized()
+
+
 func _muzzle_local_dir() -> Vector3:
         if _muzzle_tip != null and is_inside_tree():
                 var tip_global: Vector3 = _muzzle_tip.global_position
@@ -736,6 +814,8 @@ func try_fire() -> bool:
         if mag <= 0:
                 if owner_player.is_local:
                         SoundPlayer.play_ui(_mech("dry"), -6.0, randf_range(0.95, 1.05))
+                        if owner_player.has_method("_set_zoom"):
+                                owner_player._set_zoom(0)
                 try_reload()
                 return false
         mag -= 1

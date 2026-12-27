@@ -1,0 +1,140 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/match/map_base.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/maps/dahoom_cargo_yard.glb" id="2"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.3, 0.42, 0.6, 1)
+sky_horizon_color = Color(0.62, 0.66, 0.72, 1)
+ground_bottom_color = Color(0.2, 0.2, 0.22, 1)
+ground_horizon_color = Color(0.62, 0.66, 0.72, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_energy = 1.0
+
+[sub_resource type="NavigationMesh" id="navmesh"]
+agent_radius = 0.4
+parsed_geometry_type = 2
+source_geometry_mode = 1
+source_group_name = "nav_geom"
+
+[sub_resource type="BoxShape3D" id="wp_box"]
+size = Vector3(1.6, 2.2, 1.6)
+
+[node name="DmCargoYard" type="Node3D"]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.72, 0.42, 0)
+shadow_enabled = true
+
+[node name="NavRegion" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("navmesh")
+
+[node name="MapGLB" parent="." instance=ExtResource("2")]
+
+[node name="SpawnCT1" type="Marker3D" parent="." groups=["spawn_ct"]]
+position = Vector3(14, 0.2, 16.5)
+
+[node name="SpawnCT2" type="Marker3D" parent="." groups=["spawn_ct"]]
+position = Vector3(17.5, 0.2, 12.5)
+
+[node name="SpawnCT3" type="Marker3D" parent="." groups=["spawn_ct"]]
+position = Vector3(10, 0.2, 17.6)
+
+[node name="SpawnCT4" type="Marker3D" parent="." groups=["spawn_ct"]]
+position = Vector3(4, 0.2, 17.6)
+
+[node name="SpawnCT5" type="Marker3D" parent="." groups=["spawn_ct"]]
+position = Vector3(0.5, 0.2, 17.9)
+
+[node name="SpawnT1" type="Marker3D" parent="." groups=["spawn_t"]]
+position = Vector3(16, 0.2, -16.5)
+
+[node name="SpawnT2" type="Marker3D" parent="." groups=["spawn_t"]]
+position = Vector3(11.5, 0.2, -18.3)
+
+[node name="SpawnT3" type="Marker3D" parent="." groups=["spawn_t"]]
+position = Vector3(5, 0.2, -17.8)
+
+[node name="SpawnT4" type="Marker3D" parent="." groups=["spawn_t"]]
+position = Vector3(0, 0.2, -18.2)
+
+[node name="SpawnT5" type="Marker3D" parent="." groups=["spawn_t"]]
+position = Vector3(-17, 0.2, -11)
+
+[node name="WpCT1" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(12, 0.2, 12.5)
+
+[node name="WpCT2" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(-10, 0.2, 12.5)
+
+[node name="WpCT3" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(0, 0.2, 13)
+
+[node name="WpMidE1" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(8, 0.2, 7.5)
+
+[node name="WpMidE2" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(16.5, 0.2, 3.5)
+
+[node name="WpMidE3" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(8, 0.2, -3)
+
+[node name="WpMidE4" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(8, 0.2, -9.5)
+
+[node name="WpMidW1" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(-9.5, 0.2, 7)
+
+[node name="WpMidW2" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(-16.5, 0.2, 3.5)
+
+[node name="WpMidW3" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(-9.5, 0.2, -7)
+
+[node name="WpMidW4" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(-16.5, 0.2, -7)
+
+[node name="WpMidC" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(-2.5, 0.2, -6.5)
+
+[node name="WpN1" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(10, 0.2, -13)
+
+[node name="WpN2" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(-10, 0.2, -13)
+
+[node name="WpN3" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(0, 0.2, -14.2)
+
+[node name="WpT1" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(13, 0.2, -16.8)
+
+[node name="WpT2" type="Marker3D" parent="." groups=["waypoints"]]
+position = Vector3(-14, 0.2, -13.5)
+
+[node name="WpSiteA" type="Area3D" parent="." groups=["bombsite", "bombsite_a"]]
+position = Vector3(0, 1.1, -9)
+collision_layer = 0
+collision_mask = 2
+
+[node name="Shape" type="CollisionShape3D" parent="WpSiteA"]
+shape = SubResource("wp_box")
+
+[node name="WpSiteB" type="Area3D" parent="." groups=["bombsite", "bombsite_b"]]
+position = Vector3(9, 1.1, 7)
+collision_layer = 0
+collision_mask = 2
+
+[node name="Shape" type="CollisionShape3D" parent="WpSiteB"]
+shape = SubResource("wp_box")

@@ -114,6 +114,11 @@ SKIN_FEMALE_DESERT,Female (desert),Mujer (desierto),Mulher (deserto)
 SKIN_FEMALE_NAVY,Female (navy),Mujer (navy),Mulher (navy)
 SKIN_KNIFE_DEFAULT,Knife (default),Cuchillo (default),Faca (default)
 SKIN_KNIFE_ROSE,Knife (rose),Cuchillo (rose),Faca (rose)
+SKIN_CT_SERGEANT,Soldier: Sgt. Vale,Soldado: Sgt. Vale,Soldado: Sgt. Vale
+SKIN_CT_RECON,Soldier: Recon,Soldado: Recon,Soldado: Recon
+SKIN_CT_TAC,Soldier: Tactical Rcon,Soldado: Tactico Rcon,Soldado: Tático Rcon
+SKIN_T_BRAVO,Soldier: Bravo,Soldado: Bravo,Soldado: Bravo
+SKIN_T_RAIDER,Soldier: Raider Dust,Soldado: Raider Dust,Soldado: Raider Dust
 SKIN_MALE_DEFAULT,Male (default),Hombre (default),Homem (default)
 SKIN_MALE_DESERT,Male (desert),Hombre (desierto),Homem (deserto)
 SKIN_MALE_NAVY,Male (navy),Hombre (navy),Homem (navy)
@@ -147,6 +152,8 @@ LOADING_MAP,Loading map,Cargando mapa,Carregando mapa
 LOADING_STATUS,Preparing the match...,Preparando la partida...,Preparando a partida...
 LOADING_READY,Ready,Listo,Pronto
 LOOT_HINT_SWAP,Press E to swap weapon,Presiona E para intercambiar arma,Pressione E para trocar arma
+LOOT_PICKUP_PROMPT,[E] Pick up %s,[E] Recoger %s,[E] Pegar %s
+LOOT_SWAP_PROMPT,[E] Swap for %s,[E] Intercambiar por %s,[E] Trocar por %s
 MENU_NAV_SERVERS,Servers,Servidores,Servidores
 SET_DISPLAY_MODE,Display mode,Modo de pantalla,Modo de tela
 SPECTATE_HINT,Q / E or mouse buttons: switch teammate,Q / E o clicks del mouse: cambiar companero,Q / E ou cliques do mouse: trocar companheiro
@@ -202,10 +209,12 @@ OP_JOIN_NOTE,You will choose your operator before entering the match.,Elegiras t
 OP_INFO_HINT,Choose your operator. DEPLOY to enter the match.,Elegi tu operador. DESPLEGAR para entrar a la partida.,Escolha seu operador. IMPLANTAR para entrar na partida.
 OP_CT_SGT,Sgt. "Vale" (CT),Sgt. "Vale" (CT),Sgt. "Vale" (CT)
 OP_CT_RECON,Recon (CT),Recon (CT),Recon (CT)
-OP_CT_ANGEL,A. "Angel" (CT),A. "Angel" (CT),A. "Angel" (CT)
 OP_T_BRAVO,Bravo (T),Bravo (T),Bravo (T)
 OP_T_COYOTE,Coyote (T),Coyote (T),Coyote (T)
-OP_T_KILO,K. "Kilo" (T),K. "Kilo" (T),K. "Kilo" (T)
+OP_CT_TAC,Tactical "Rcon" (CT),Tactico "Rcon" (CT),Tático "Rcon" (CT)
+OP_T_RAIDER,Raider "Dust" (T),Raider "Dust" (T),Raider "Dust" (T)
+OP_T_GHOST,Ghost "Night" (T),Ghost "Night" (T),Ghost "Night" (T)
+OP_CT_HAWK,Hawk "Rebel" (CT),Hawk "Rebel" (CT),Hawk "Rebel" (CT)
 WPN_SHOTGUN,Shotgun,Escopeta,Espingarda
 MAP_DE_DUSTYARD,de_dustyard,de_dustyard,de_dustyard
 MAP_AIM_RANGE,aim_range,aim_range,aim_range
@@ -223,3 +232,5 @@ OP_T_BARBARIAN,Barbarian "Rust" (T),Barbarian "Rust" (T),Barbarian "Rust" (T)
 OP_T_MAGE,Mage "Volt" (T),Mage "Volt" (T),Mage "Volt" (T)
 MAP_DE_OASIS,Defusal: Oasis,Defuse: Oasis,Defuse: Oasis
 MAP_DM_SANDSTORM,Deathmatch: Sandstorm,Deathmatch: Sandstorm,Deathmatch: Sandstorm
+MAP_DM_CARGO_YARD,Deathmatch: Cargo Yard,Deathmatch: Patio de Cargamento,Deathmatch: Pátio de Carga
+MAP_DM_JEHENO_RANGE,Deathmatch: Training Range,Deathmatch: Campo de Tiro,Deathmatch: Campo de Treino

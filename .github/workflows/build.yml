@@ -22,11 +22,13 @@ jobs:
           set -e
           REQUIRED=(
             assets/models/arms/fps_arms.glb
-            assets/models/characters/character_male.glb
-            assets/models/characters/character_female.glb
             assets/models/characters/char_soldier_ct.glb
             assets/models/characters/char_soldier_t.glb
             assets/models/characters/char_soldier.glb
+            assets/models/characters/char_soldier_tac.glb
+            assets/models/characters/kaykit/kaykit_knight.glb
+            assets/models/characters/kaykit/kaykit_barbarian.glb
+            assets/models/maps/dahoom_cargo_yard.glb
             assets/models/weapons/wp/wp_ak47.glb
             assets/models/weapons/wp/wp_p226.glb
             assets/models/weapons/wp/wp_shotgun.glb
@@ -41,6 +43,8 @@ jobs:
             assets/models/weapons/jeh3no/sniper.glb
             assets/models/props/real/target.glb
             assets/models/props/real/old_military_crate.glb
+            scenes/maps/dm_cargo_yard.tscn
+            scenes/maps/dm_jeheno_range.tscn
           )
           MISSING=0
           for f in "${REQUIRED[@]}"; do

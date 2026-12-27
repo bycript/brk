@@ -2,14 +2,16 @@
 ## animacion mapeada al estado del jugador: idle / walk / sprint / jump / fall
 ## / crouch + acciones (disparar, recargar, melee, morir).
 ##
-## Operadores reales (v1.4): los personajes son SOLDADOS 3D reales de los
-## repos descargados por terminal:
+## Operadores reales (v1.7): SOLO humanos 3D riggeados con animaciones.
 ##  - char_soldier_ct.glb / char_soldier_t.glb  (TinyStrike, ISC) con 17 anims
-##  - char_soldier.glb (Magdump, MIT) con 50 anims
-##  - character_male/female.glb (Kenney CC0) y character_universal.glb
-##    (Quaternius CC0) se conservan como operadores adicionales.
-## Cero primitivas: nunca se construyen CapsuleMesh/BoxMesh para el cuerpo,
-## chaleco o mochila (la mochila cosmetica usa item-luggage.glb real).
+##  - char_soldier.glb (Magdump, MIT) con 50 anims (crouch_walk reales)
+##  - char_soldier_tac.glb (Magdump, MIT): soldado tactico con 17 texturas
+##    militares PBR; animaciones retargeteadas del soldado Magdump en runtime.
+##  - KayKit Adventurers (CC0): humanoides low-poly tipo "Fortnite" (76 anims).
+## Los maniquies cuadrados Kenney/Quaternius (character_male/female/universal)
+## fueron ELIMINADOS por pedido del usuario. Cero primitivas: nunca se
+## construyen CapsuleMesh/BoxMesh para el cuerpo (el fallback de Skins monta
+## el GLB del soldado real).
 ##
 ## Correcciones integradas:
 ##  - El facing se ajusta por familia de rig (Kenney mira +Z: yaw 180).
@@ -22,12 +24,13 @@ const MODEL_HEIGHT := 1.75
 
 ## Id de modelo interno -> ruta GLB (todos reales, ninguno primitivo).
 const MODEL_PATHS := {
-	"male": "res://assets/models/characters/character_male.glb",
-	"female": "res://assets/models/characters/character_female.glb",
-	"universal": "res://assets/models/characters/character_universal.glb",
 	"ct_soldier": "res://assets/models/characters/char_soldier_ct.glb",
 	"t_soldier": "res://assets/models/characters/char_soldier_t.glb",
 	"mp_soldier": "res://assets/models/characters/char_soldier.glb",
+	# Soldado tactico real (Magdump, MIT): rig Mixamo de 88 huesos con
+	# texturas militares PBR. No trae animaciones embebidas: el runtime
+	# le RETARGETEA las del soldado Magdump (mismo esqueleto base Mixamo).
+	"tac_soldier": "res://assets/models/characters/char_soldier_tac.glb",
 	# Operadores estilizados tipo "Fortnite" (KayKit Adventurers, CC0): rig
 	# propio con 76 animaciones y handslot.r como ancla de armas.
 	"kaykit_knight": "res://assets/models/characters/kaykit/kaykit_knight.glb",
@@ -36,12 +39,13 @@ const MODEL_PATHS := {
 	"kaykit_mage": "res://assets/models/characters/kaykit/kaykit_mage.glb",
 }
 
-## Familias de rig para el mapeo de animaciones / facing.
-enum Rig { KENNEY, UNIVERSAL, TINY, MP, KAYKIT }
+## Familias de rig para el mapeo de animaciones / facing. KENNEY y UNIVERSAL
+## fueron retirados en v1.7 (maniquies cuadrados, pedido del usuario).
+enum Rig { MP, TINY, KAYKIT }
 
 const RIG_OF := {
-	"male": Rig.KENNEY, "female": Rig.KENNEY, "universal": Rig.UNIVERSAL,
 	"ct_soldier": Rig.TINY, "t_soldier": Rig.TINY, "mp_soldier": Rig.MP,
+	"tac_soldier": Rig.MP,
 	"kaykit_knight": Rig.KAYKIT, "kaykit_rogue": Rig.KAYKIT,
 	"kaykit_barbarian": Rig.KAYKIT, "kaykit_mage": Rig.KAYKIT,
 }
@@ -49,32 +53,28 @@ const RIG_OF := {
 ## Familias que miran a +Z en su GLB (necesitan yaw 180 para el juego).
 ## Verificado por probe headless (v1.6): en los 6 GLB el hueso derecho queda
 ## en x NEGATIVA (RightHand/arm-right/hand_r), o sea que TODOS miran a +Z.
-## Antes los soldados Tiny/Magdump quedaban de espaldas (bug "no se ven de
-## frente" / se mueven en direccion incorrecta).
-const NEEDS_YAW := ["male", "female", "universal", "ct_soldier", "t_soldier",
-	"mp_soldier", "kaykit_knight", "kaykit_rogue", "kaykit_barbarian", "kaykit_mage"]
+const NEEDS_YAW := ["ct_soldier", "t_soldier", "mp_soldier", "tac_soldier",
+	"kaykit_knight", "kaykit_rogue", "kaykit_barbarian", "kaykit_mage"]
 
 ## Estado locomocion -> nombre de animacion por familia de rig.
+## "crouch" (agachado quieto) y "crouch_walk" (agachado avanzando) por rig:
+## el soldado Magdump trae caminatas agachadas reales (crouch_walk /
+## aim_crouch_walk); TinyStrike solo Duck; KayKit no tiene crouch (fallback).
 const LOCOMOTION := {
-	Rig.KENNEY: {"idle": "idle", "walk": "walk", "sprint": "sprint",
-		"jump": "jump", "fall": "fall", "crouch": "crouch"},
-	Rig.UNIVERSAL: {"idle": "Idle", "walk": "Walk", "sprint": "Jog_Fwd",
-		"jump": "Jump", "fall": "Jump", "crouch": "Crouch_Idle"},
 	Rig.TINY: {"idle": "Idle", "walk": "Run", "sprint": "Run",
-		"jump": "Jump", "fall": "Jump_Idle", "crouch": "Duck"},
+		"jump": "Jump", "fall": "Jump_Idle", "crouch": "Duck",
+		"crouch_walk": "Duck"},
 	Rig.MP: {"idle": "aim_idle", "walk": "aim_walk", "sprint": "aim_sprint",
-		"jump": "jump_loop", "fall": "jump_loop", "crouch": "crouch_idle"},
+		"jump": "jump_loop", "fall": "jump_loop", "crouch": "aim_crouch_idle",
+		"crouch_walk": "aim_crouch_walk"},
 	Rig.KAYKIT: {"idle": "Idle", "walk": "Walking_A", "sprint": "Running_A",
-		"jump": "Jump_Full_Short", "fall": "Jump_Idle", "crouch": "Idle"},
+		"jump": "Jump_Full_Short", "fall": "Jump_Idle", "crouch": "Idle",
+		"crouch_walk": "Walking_A"},
 }
 
 ## Acciones one-shot por familia (el disparo/recarga del soldado Magdump son
 ## animaciones reales de combate; TinyStrike trae Idle_Shoot/Punch).
 const ACTIONS := {
-	Rig.KENNEY: {"shoot": "holding-both-shoot", "reload": "pick-up",
-		"melee": "attack-melee-right", "pickup": "interact-right"},
-	Rig.UNIVERSAL: {"shoot": "Pistol_Shoot", "reload": "Pistol_Reload",
-		"melee": "Sword_Attack", "pickup": "PickUp_Table"},
 	Rig.TINY: {"shoot": "Idle_Shoot", "reload": "", "melee": "Punch",
 		"pickup": ""},
 	Rig.MP: {"shoot": "shoot", "reload": "reload", "melee": "melee",
@@ -84,29 +84,25 @@ const ACTIONS := {
 }
 
 const JUMP_START := {
-	Rig.KENNEY: "jump", Rig.UNIVERSAL: "Jump_Start",
-	Rig.TINY: "Jump", Rig.MP: "jump_start",
+	Rig.TINY: "Jump", Rig.MP: "jump_start", Rig.KAYKIT: "Jump_Start",
 }
 
 const DEATH_ANIM := {
-	Rig.KENNEY: "die", Rig.UNIVERSAL: "Death01",
-	Rig.TINY: "Death", Rig.MP: "death",
+	Rig.TINY: "Death", Rig.MP: "death", Rig.KAYKIT: "Death_A",
 }
 
 ## Animaciones en loop por familia (se marca LOOP_LINEAR al preparar).
 const LOOPS := {
-	Rig.KENNEY: ["idle", "walk", "sprint", "fall", "crouch", "holding-both-shoot"],
-	Rig.UNIVERSAL: ["Idle", "Walk", "Jog_Fwd", "Jump", "Crouch_Idle",
-		"Crouch_Fwd", "Pistol_Idle", "Sword_Idle"],
 	Rig.TINY: ["Idle", "Run", "Run_Gun", "Duck", "Idle_Shoot", "Jump_Idle"],
 	Rig.MP: ["aim_idle", "aim_walk", "aim_sprint", "aim_crouch_idle",
-		"crouch_idle", "idle", "jump_loop", "ready_idle"],
+		"aim_crouch_walk", "crouch_idle", "crouch_walk", "idle",
+		"jump_loop", "ready_idle"],
 	Rig.KAYKIT: ["Idle", "Walking_A", "Running_A", "Jump_Idle", "Unarmed_Idle",
 		"1H_Ranged_Aiming", "2H_Melee_Idle", "Blocking", "Spellcasting"],
 }
 
-## Huesos de mano aceptados (Kenney "arm-right", Quaternius "hand_r",
-## soldados Mixamo/"RightHand").
+## Huesos de mano aceptados (KayKit "hand.r"/"handslot.r", soldados
+## Mixamo/"RightHand").
 ## El orden importa: para KayKit matchea "hand.r" (mano real) ANTES de
 ## "handslot.r": la direccion wrist->hand (dedos) en cada frame da el porte
 ## natural del arma (abajo en reposo, al frente al apuntar).
@@ -125,7 +121,7 @@ var _action_left := 0.0
 var _action_name := ""
 var _dead := false
 ## Familia de rig activa (mapeo de anims).
-var _rig: Rig = Rig.KENNEY
+var _rig: Rig = Rig.MP
 var _model_id := ""
 var parts := {}   # refs: backpack, mats, hand_attachment...
 
@@ -133,7 +129,7 @@ var parts := {}   # refs: backpack, mats, hand_attachment...
 static func resolve_model(character_id: String) -> String:
 	var op: Dictionary = Skins.OPERATORS.get(character_id, {})
 	if not op.is_empty():
-		return str(op.get("model", "male"))
+		return str(op.get("model", "mp_soldier"))
 	return character_id
 
 
@@ -151,7 +147,7 @@ static func _get_scene(model_id: String) -> PackedScene:
 ## Construye el modelo bajo este nodo. Devuelve refs utiles para skins/loot.
 func build(character_id: String, skin_id: String, team: int, backpack_id: String = "bp_none") -> Dictionary:
 	_model_id = resolve_model(character_id)
-	_rig = RIG_OF.get(_model_id, Rig.KENNEY)
+	_rig = RIG_OF.get(_model_id, Rig.MP)
 	# El skin del operador manda (si el id es un operador con skin propio).
 	var op: Dictionary = Skins.OPERATORS.get(character_id, {})
 	if not op.is_empty() and str(op.get("skin", "")) != "":
@@ -178,6 +174,11 @@ func build(character_id: String, skin_id: String, team: int, backpack_id: String
 
 	skeleton = inst.find_child("Skeleton3D", true, false) as Skeleton3D
 	anim_player = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	# tac_soldier: modelo riggeado real SIN animaciones embebidas. Se le
+	# retargetea en runtime la libreria del soldado Magdump (mismo esqueleto
+	# base Mixamo; tracks renombrados por prefijo de hueso).
+	if _model_id == "tac_soldier":
+		anim_player = _build_retarget_anims(inst, skeleton)
 	_prepare_anims()
 
 	parts = {"mats": [], "glb": inst}
@@ -186,17 +187,48 @@ func build(character_id: String, skin_id: String, team: int, backpack_id: String
 
 
 func _scene_aabb(root: Node) -> AABB:
+	# AABB de todas las mallas EXPRESADO en el espacio de root: los GLB de
+	# Sketchfab/Magdump traen escalas diminutas horneadas en los nodos
+	# (char_soldier_tac: mallas de ~500.000 u con scale 5e-7 en el nodo).
+	# Medir get_aabb() crudo sin acumular transforms daba una escala de
+	# normalizacion absurda (personaje invisible). Igual que weapon.gd.
+	# Modelos SKINNED (Sketchfab/Magdump): el AABB del mesh bind es inutil
+	# (char_soldier_tac guarda mallas de ~500.000 u; el visual real lo ponen
+	# los HUESOS, en este caso 1.86 m con scale 0.914 horneado). Si hay
+	# esqueleto, medir el envelope de los huesos; si no, meshes acumulados.
+	var skel := root.find_child("Skeleton3D", true, false) as Skeleton3D
+	if skel != null and skel.get_bone_count() > 0:
+		var skel_xf := Transform3D.IDENTITY
+		var chain: Array = []
+		var n2: Node = skel
+		while n2 != null and n2 != root:
+			chain.append(n2)
+			n2 = n2.get_parent()
+		for i2 in range(chain.size() - 1, -1, -1):
+			if chain[i2] is Node3D:
+				skel_xf = skel_xf * (chain[i2] as Node3D).transform
+		var mn := Vector3(1e9, 1e9, 1e9)
+		var mx := Vector3(-1e9, -1e9, -1e9)
+		for bi in skel.get_bone_count():
+			var bp: Vector3 = (skel_xf * skel.get_bone_global_pose(bi)).origin
+			mn = mn.min(bp)
+			mx = mx.max(bp)
+		return AABB(mn, mx - mn)
 	var total := AABB(Vector3.ZERO, Vector3.ZERO)
 	var first := true
-	var stack: Array = [root]
+	var stack: Array = [[root, Transform3D.IDENTITY]]
 	while not stack.is_empty():
-		var n: Node = stack.pop_back()
+		var e: Array = stack.pop_back()
+		var n: Node = e[0]
+		var xf: Transform3D = e[1]
+		if n is Node3D and n != root:
+			xf = xf * (n as Node3D).transform
 		if n is MeshInstance3D:
-			var ab: AABB = (n as MeshInstance3D).get_aabb()
+			var ab: AABB = xf * (n as MeshInstance3D).get_aabb()
 			total = ab if first else total.merge(ab)
 			first = false
 		for c in n.get_children():
-			stack.append(c)
+			stack.append([c, xf])
 	if first:
 		total = AABB(Vector3.ZERO, Vector3(1, MODEL_HEIGHT, 1))
 	return total
@@ -210,6 +242,100 @@ func _prepare_anims() -> void:
 		var anim := anim_player.get_animation(a)
 		if anim != null and looped.has(a):
 			anim.loop_mode = Animation.LOOP_LINEAR
+
+
+## Genera (una sola vez, cacheado) la AnimationLibrary del soldado Magdump
+## renombrando cada track "Skeleton3D:mixamorig_X" al nombre equivalente del
+## esqueleto del soldado tactico (mixamorig_X_0NN: mismo esqueleto Mixamo con
+## sufijos de export). Verificado por probe headless: 126 tracks mapeados,
+## poses coherentes (mano/cabeza a < 0.15 m normalizado del original).
+const RETARGET_SRC := "res://assets/models/characters/char_soldier.glb"
+const RETARGET_MAP := {"aim_idle": true, "aim_walk": true, "aim_run": true,
+	"aim_sprint": true, "aim_crouch_idle": true, "aim_crouch_walk": true,
+	"crouch_idle": true, "crouch_walk": true, "idle": true, "walk": true,
+	"run": true, "sprint": true, "jump": true, "jump_start": true,
+	"jump_loop": true, "jump_land": true, "ready_idle": true,
+	"shoot": true, "reload": true, "melee": true, "death": true,
+	"pickup": true, "throw": true, "hit": true, "downed": true,
+	"ready_crouch_idle": true, "ready_crouch_walk": true}
+static var _retarget_lib: AnimationLibrary = null
+
+
+func _build_retarget_anims(inst: Node3D, skel: Skeleton3D) -> AnimationPlayer:
+	if _retarget_lib != null:
+		return _mount_retarget(inst, skel)
+	if not ResourceLoader.exists(RETARGET_SRC) or skel == null:
+		return null
+	var src_scene: Node3D = (load(RETARGET_SRC) as PackedScene).instantiate()
+	add_child(src_scene)
+	var src_ap := src_scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var src_skel := src_scene.find_child("Skeleton3D", true, false) as Skeleton3D
+	if src_ap == null or src_skel == null:
+		src_scene.queue_free()
+		return null
+	# Mapa: nombre limpio (sin sufijo _0NN) -> indice de hueso en tac.
+	var clean_map := {}
+	for i in skel.get_bone_count():
+		var bn := skel.get_bone_name(i)
+		var clean := bn
+		var us := bn.rfind("_0")
+		if us > 0 and us > bn.length() - 6:
+			clean = bn.substr(0, us)
+		if not clean_map.has(clean):
+			clean_map[clean] = i
+	var lib := AnimationLibrary.new()
+	for anim_name in src_ap.get_animation_list():
+		if not RETARGET_MAP.has(anim_name):
+			continue
+		var src_anim: Animation = src_ap.get_animation(anim_name)
+		var dst := Animation.new()
+		dst.length = src_anim.length
+		dst.loop_mode = Animation.LOOP_LINEAR if LOOPS.get(Rig.MP, []).has(anim_name) else Animation.LOOP_NONE
+		for ti in src_anim.get_track_count():
+			var tp := str(src_anim.track_get_path(ti))
+			var ci := tp.find(":")
+			if ci < 0:
+				continue
+			var bone_part := tp.substr(ci + 1)
+			if not clean_map.has(bone_part):
+				continue
+			var typ := src_anim.track_get_type(ti)
+			if typ != Animation.TYPE_POSITION_3D and typ != Animation.TYPE_ROTATION_3D \
+					and typ != Animation.TYPE_SCALE_3D:
+				continue
+			var ni := dst.add_track(typ)
+			dst.track_set_path(ni, NodePath(str(skel.name) + ":" + skel.get_bone_name(clean_map[bone_part])))
+			for ki in src_anim.track_get_key_count(ti):
+				var kt := src_anim.track_get_key_time(ti, ki)
+				match typ:
+					Animation.TYPE_POSITION_3D:
+						dst.position_track_insert_key(ni, kt, src_anim.position_track_interpolate(ti, ki))
+					Animation.TYPE_ROTATION_3D:
+						dst.rotation_track_insert_key(ni, kt, src_anim.rotation_track_interpolate(ti, ki))
+					Animation.TYPE_SCALE_3D:
+						dst.scale_track_insert_key(ni, kt, src_anim.scale_track_interpolate(ti, ki))
+		lib.add_animation(anim_name, dst)
+	src_scene.queue_free()
+	_retarget_lib = lib
+	return _mount_retarget(inst, skel)
+
+
+func _mount_retarget(inst: Node3D, skel: Skeleton3D) -> AnimationPlayer:
+	var ap := inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap == null:
+		ap = AnimationPlayer.new()
+		ap.name = "AnimationPlayer"
+		inst.add_child(ap)
+	var owned: AnimationLibrary = null
+	if ap.has_animation_library(""):
+		owned = ap.get_animation_library("")
+	else:
+		owned = AnimationLibrary.new()
+		ap.add_animation_library("", owned)
+	for anim_name in _retarget_lib.get_animation_list():
+		if not ap.has_animation(anim_name):
+			owned.add_animation(anim_name, _retarget_lib.get_animation(anim_name))
+	return ap
 
 
 ## ---------------------------------------------------------------- visual
@@ -319,6 +445,9 @@ func attach_to_right_hand(node: Node3D) -> bool:
 
 ## ---------------------------------------------------------------- animacion
 ## Llamar cada frame. Mantener acciones hasta que expiran; si no, locomocion.
+## La velocidad de la animacion va ACOPLADA a la velocidad real de
+## desplazamiento (velocity.length()) en TODOS los estados con movimiento
+## (walk / sprint / crouch_walk): asi los pies no patinan sobre el suelo.
 func update_animation(delta: float, speed: float, on_floor: bool, crouched: bool) -> void:
 	if anim_player == null or _dead:
 		return
@@ -329,7 +458,7 @@ func update_animation(delta: float, speed: float, on_floor: bool, crouched: bool
 	if not on_floor:
 		state = "fall"
 	elif crouched:
-		state = "crouch"
+		state = "crouch_walk" if speed > 0.5 else "crouch"
 	elif speed < 0.35:
 		state = "idle"
 	elif speed < 4.4:
@@ -339,23 +468,29 @@ func update_animation(delta: float, speed: float, on_floor: bool, crouched: bool
 	if state != _current_loco:
 		_play_loop(state)
 		_current_loco = state
-	# Ritmo de pasos acorde a la velocidad real.
-	if _current_loco == "walk":
-		anim_player.speed_scale = clampf(speed / 2.7, 0.8, 1.5)
-	elif _current_loco == "sprint":
-		anim_player.speed_scale = clampf(speed / 5.2, 0.9, 1.35)
-	else:
-		anim_player.speed_scale = 1.0
+	# Ritmo de pasos acorde a la velocidad real (anti foot-sliding).
+	match _current_loco:
+		"walk":
+			anim_player.speed_scale = clampf(speed / 2.7, 0.8, 1.5)
+		"sprint":
+			anim_player.speed_scale = clampf(speed / 5.2, 0.9, 1.35)
+		"crouch_walk":
+			anim_player.speed_scale = clampf(speed / 1.5, 0.8, 1.4)
+		_:
+			anim_player.speed_scale = 1.0
 
 
 func _play_loop(state: String) -> void:
-	var anims: Dictionary = LOCOMOTION.get(_rig, LOCOMOTION[Rig.KENNEY])
+	var anims: Dictionary = LOCOMOTION.get(_rig, LOCOMOTION[Rig.MP])
 	var anim: String = str(anims.get(state, anims.get("idle", "idle")))
 	if anim_player.has_animation(anim):
 		anim_player.play(anim, 0.18)
 	else:
-		# Fallback: cualquier animacion de idle disponible.
-		for cand in ["idle", "Idle", "aim_idle"]:
+		# Fallbacks por estado (rigs sin animacion exacta, ej. KayKit crouch).
+		var fallbacks: Array = ["idle", "Idle", "aim_idle", "crouch"]
+		if state.begins_with("crouch"):
+			fallbacks = ["crouch", "Duck", "aim_crouch_idle", "idle", "Idle", "aim_idle"]
+		for cand in fallbacks:
 			if anim_player.has_animation(cand):
 				anim_player.play(cand, 0.18)
 				return
@@ -369,7 +504,7 @@ func trigger_action(action: String) -> void:
 	if action == "jump_start":
 		anim = str(JUMP_START.get(_rig, ""))
 	else:
-		anim = str(ACTIONS.get(_rig, ACTIONS[Rig.KENNEY]).get(action, ""))
+		anim = str(ACTIONS.get(_rig, ACTIONS[Rig.MP]).get(action, ""))
 	if anim == "" or not anim_player.has_animation(anim):
 		return
 	_action_name = anim
@@ -379,7 +514,7 @@ func trigger_action(action: String) -> void:
 
 func play_death() -> void:
 	_dead = true
-	var death := str(DEATH_ANIM.get(_rig, "die"))
+	var death := str(DEATH_ANIM.get(_rig, "death"))
 	if anim_player != null and anim_player.has_animation(death):
 		anim_player.play(death, 0.15)
 

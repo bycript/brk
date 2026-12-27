@@ -60,7 +60,7 @@ const LAYER_PLAYERS := 2
 var net_id := 0
 var player_name := "Player"
 var team := Utils.TEAM_CT
-var character_id := "male"
+var character_id := "op_ct_recon"
 var skin_character := "default"
 var skin_rifle := "rifle_default"
 var skin_pistol := "pistol_default"
@@ -186,7 +186,7 @@ func setup(info: Dictionary, id: int, local: bool, diff: String = Utils.DIFF_MED
         net_id = id
         player_name = str(info.get("name", "Player"))
         team = int(info.get("team", Utils.TEAM_CT))
-        character_id = str(info.get("character_id", "male"))
+        character_id = str(info.get("character_id", "op_ct_recon"))
         skin_character = str(info.get("skin_character", "default"))
         skin_rifle = str(info.get("skin_rifle", "rifle_default"))
         skin_pistol = str(info.get("skin_pistol", "pistol_default"))
@@ -221,6 +221,14 @@ func _physics_process(delta: float) -> void:
                 _handle_use(delta)
                 _handle_footsteps(delta)
                 _apply_local_camera(delta)
+                if not is_local:
+                        # FIX v1.7 "avatar mirando para otro lado": los bots son
+                        # autoridad en el host, pero NADIE aplicaba su look_yaw
+                        # al cuerpo: el modelo quedaba mirando a -Z mundial
+                        # mientras caminaba/disparaba hacia otro lado. El torso
+                        # y la cabeza siguen su aim igual que el jugador local.
+                        rotation.y = look_yaw
+                        _head.rotation.x = clampf(look_pitch + recoil_offset, -1.55, 1.55)
                 _send_accum += delta
                 if _send_accum >= STATE_RATE:
                         _send_accum = 0.0
@@ -229,6 +237,7 @@ func _physics_process(delta: float) -> void:
                 _interpolate_state(delta)
         _update_remote_visuals(delta)
         _update_animation(delta)
+        _pose_weapons_3p()
         if is_local and not alive:
                 _update_spectator(delta)
 
@@ -290,8 +299,12 @@ func _read_input() -> void:
                 if current_weapon != null and bool(current_weapon.stats.get("melee", false)) \
                                         and current_weapon.has_method("try_fire_secondary"):
                         current_weapon.try_fire_secondary()
-                # Sniper: el click derecho alterna sin zoom -> 1x -> 2x.
-                elif current_weapon != null and bool(current_weapon.stats.get("scope", false)):
+                # Sniper: SOLO con click derecho EXPLICITO se alterna
+                # sin zoom -> 1x -> 2x. Antes faltaba el chequeo de input:
+                # el zoom ciclaba solo cada frame al equipar el arma
+                # (bug "la mira se activa sola y bugea la camara/UI").
+                elif Input.is_action_just_pressed("aim") and current_weapon != null \
+                                and bool(current_weapon.stats.get("scope", false)):
                         _set_zoom((zoom_stage + 1) % 3)
 
 
@@ -503,6 +516,38 @@ func _apply_camera_mode() -> void:
                                 wp.scale = Vector3.ONE
         _model.visible = alive and (not is_local or camera_mode == "3p")
         _mount_weapons(camera_mode == "3p")
+
+
+## ------------------------------------------------------------------ pose 3P del arma
+## Determinista y a prueba de rigs: el arma montada en la mano derecha sigue
+## la DIRECCION DE MIRA del actor (yaw + pitch), con la EMPUNADURA (pivot del
+## modelo, GripPoint) clavada en la mano y el canion apuntando siempre al
+## frente (nunca hacia el jugador). Esto corrige el "arma al reves" en 3P
+## aunque el rig anime la muneca con convenciones de ejes distintas.
+const WEAPON_3P_SCALE := 0.62
+
+func _pose_weapons_3p() -> void:
+        if not alive:
+                return
+        var pitch := clampf(look_pitch, -1.1, 1.1)
+        for slot in weapon_nodes:
+                var w: Node3D = weapon_nodes[slot]
+                if w == null or not is_instance_valid(w) or not w.visible:
+                        continue
+                var att := w.get_parent() as BoneAttachment3D
+                if att == null:
+                        continue  # en viewmodel 1P el padre no es un hueso
+                var desired := Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, pitch)
+                var parent_basis: Basis = att.global_transform.basis.orthonormalized()
+                var parent_scale: float = maxf(absf(att.global_transform.basis.get_scale().x), 0.0001)
+                var local_rot: Basis = parent_basis.inverse() * desired
+                # La mano derecha agarra la EMPUNADURA (pivot del arma): el arma
+                # se apoya apenas adelante y abajo de la muneca (porte natural).
+                var target_origin: Vector3 = att.global_position + desired * Vector3(0.02, -0.03, 0.10)
+                var local_pos: Vector3 = att.global_transform.affine_inverse() * target_origin
+                var s := WEAPON_3P_SCALE / parent_scale
+                w.transform = Transform3D(Basis(local_rot.x.normalized() * s,
+                                local_rot.y.normalized() * s, local_rot.z.normalized() * s), local_pos)
 
 
 ## ------------------------------------------------------------------ zoom sniper
@@ -1003,14 +1048,34 @@ func _handle_loot_detection(_delta: float) -> void:
                         want_auto = gcount > 0 and cur < cap
                 if want_auto:
                         mm.request_loot_pickup(str(info.get("id", "")), false)
-                        hint = ""
+                        # Prompt flotante [E] con el NOMBRE del item (tambien se
+                        # puede tomar con E, aunque el slot libre lo toma al pasar).
+                        hint = TranslationServer.translate("LOOT_PICKUP_PROMPT") % _loot_display_name(kind)
                 elif want_swap:
-                        hint = "LOOT_HINT_SWAP"
+                        hint = TranslationServer.translate("LOOT_SWAP_PROMPT") % _loot_display_name(kind)
                         if Input.is_action_just_pressed("use"):
                                 mm.request_loot_pickup(str(info.get("id", "")), true)
         if hint != _loot_hint_key:
                 _loot_hint_key = hint
                 GameEvents.loot_hint.emit(hint)
+
+
+## Nombre visible del item de loot para el prompt del HUD.
+func _loot_display_name(kind: String) -> String:
+        match kind:
+                "rifle":
+                        return WeaponDB.display_name("rifle")
+                "pistol":
+                        return WeaponDB.display_name("pistol")
+                "grenade_he":
+                        return WeaponDB.display_name("he_grenade")
+                "grenade_flash":
+                        return WeaponDB.display_name("flashbang")
+                "grenade_smoke":
+                        return WeaponDB.display_name("smoke_grenade")
+                "c4":
+                        return WeaponDB.display_name("c4")
+        return kind
 
 
 static func _grenade_kind_int(kind: String) -> int:
@@ -1042,7 +1107,12 @@ func apply_loot_result(result: Dictionary) -> void:
         if not gi.is_empty():
                 add_grenades(gi)
         if is_local and kind != "":
-                SoundPlayer.play_ui("ui_click", -6.0)
+                # Recogida tactica: foley + animacion de recogida en el
+                # viewmodel (el arma nueva sale con gesto de dibujado).
+                SoundPlayer.play_ui("foley/switch", -6.0, randf_range(0.95, 1.05))
+                var cw: Node3D = current_weapon
+                if cw != null and is_instance_valid(cw) and cw.has_method("notify_local_draw"):
+                        cw.notify_local_draw()
 
 
 ## ------------------------------------------------------------------ vida / dano

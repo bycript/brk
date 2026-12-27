@@ -12,7 +12,7 @@ sin atribución obligatoria (se acredita por cortesía).
 
 | Pack | Fuente | Archivos en el proyecto |
 | --- | --- | --- |
-| Mini Characters (2.0) | https://kenney.nl/assets/mini-characters | `assets/models/characters/character_male.glb`, `character_female.glb` (personajes low-poly riggeados con animaciones idle/walk/sprint/jump/fall/crouch/die/holding-*/attack-melee/pick-up) |
+| ~~Mini Characters (2.0)~~ | https://kenney.nl/assets/mini-characters | **RETIRADO en v1.7** (eran los "personajes cuadrados" tipo maniqui reportados por el jugador; los archivos fueron borrados del repo) |
 | Blaster Kit | https://kenney.nl/assets/blaster-kit | `assets/models/weapons/weapon_rifle.glb` (blaster-e), `weapon_pistol.glb` (blaster-a) |
 | Weapon Pack | https://kenney.nl/assets/weapon-pack | `assets/models/weapons/weapon_knife.glb` (knife-sharp, v1.2) |
 | Factory Kit | https://kenney.nl/assets/factory-kit | `grenade_he.glb` / `grenade_smoke.glb` (grenade-a), `grenade_flash.glb` (grenade-b), `c4_pack.glb` (box-small) y props de `assets/models/props/`: cajas, crates, contenedores, tuberías, catwalk, máquina, chimenea, tanque, tolva, brazo robótico, water-tower, panel de screen, warnings, suelo, humo |
@@ -23,7 +23,7 @@ sin atribución obligatoria (se acredita por cortesía).
 
 | Pack | Licencia | Archivos en el proyecto |
 | --- | --- | --- |
-| Universal Animation Library (Standard, Unreal-Godot GLB, 43 animaciones) | **CC0 1.0 Universal** https://creativecommons.org/publicdomain/zero/1.0/ (License.txt incluida en el zip original) | `assets/models/characters/character_universal.glb` — tercer personaje jugable (Locker: "Universal") con animaciones reales: Idle/Walk/Jog/Sprint, Jump_Start/Jump_Loop, Crouch_Idle/Fwd, Pistol_Shoot, **Pistol_Reload**, Sword_Attack, PickUp_Table, Death01, Hit_Head/Chest, etc. Descargado de https://quaternius.itch.io/universal-animation-library (2026-12-26) |
+| ~~Universal Animation Library~~ | CC0 | **RETIRADO en v1.7** junto con los maniquies Kenney (mismo motivo). El slot del Locker ahora usa soldados 3D reales. |
 
 Notas de integración Quaternius:
 - El GLB trae el rig Universal (huesos `hand_r`, `upperarm_r`...). `character_model.gd` selecciona el set de animaciones Quaternius cuando `character_id == "universal"` y monta el arma en `hand_r`.
@@ -144,11 +144,11 @@ mecanica de armas, recortadas (~0.2-2 s), mono 44.1 kHz 16-bit, normalizadas.
 
 | Sonido | Archivo | Origen |
 | --- | --- | --- |
-| AK-47 (rifle, 7.62x39) cerca/medio | `assets/audio/real/ak47_near.wav`, `ak47_mid.wav` | `Prepared SFX/AK-47/C_28P.wav`, `C_31P.wav` |
-| AR-15/M4 (rifle alternativo) | `assets/audio/real/ar15_near.wav` | `Prepared SFX/AR-15/D_32P.wav` |
-| Mosin Nagant (sniper 7.62x54) cerca/medio | `assets/audio/real/mosin_near.wav`, `mosin_mid.wav` | `Prepared SFX/Mosin Nagant/M_21P.wav`, `M_26P.wav` |
-| Mossberg 190 (escopeta 12g) | `assets/audio/real/mossberg_near.wav` | `Prepared SFX/Mossberg/N_30P.wav` |
-| 1911 (pistola .45) cerca/medio | `assets/audio/real/1911_near.wav`, `1911_mid.wav` | `Prepared SFX/1911/A_42P.wav`, `A_34P.wav` |
+| AK-47 (rifle, 7.62x39) cerca/medio | `assets/audio/real/ak47_near.wav`, `ak47_mid.wav` | `Prepared SFX/AK-47/C_27P.wav`, `C_28P.wav` (**re-tomas nuevas v1.7**: recorte del disparo por pico de energia, mono 44.1 kHz 16-bit, normalizado) |
+| AR-15/M4 (rifle alternativo) | `assets/audio/real/ar15_near.wav` | `Prepared SFX/AR-15/D_24P.wav` (re-toma v1.7) |
+| Mosin Nagant (sniper 7.62x54) cerca/medio | `assets/audio/real/mosin_near.wav`, `mosin_mid.wav` | `Prepared SFX/Mosin Nagant/M_26P.wav`, `M_21P.wav` (re-tomas v1.7) |
+| Mossberg 190 (escopeta 12g) | `assets/audio/real/mossberg_near.wav` | `Prepared SFX/Mossberg/N_26P.wav` (re-toma v1.7) |
+| 1911 (pistola .45) cerca/medio | `assets/audio/real/1911_near.wav`, `1911_mid.wav` | `Prepared SFX/1911/A_42P.wav`, `A_34P.wav` (re-tomas v1.7) |
 | Walther PPQ (pistola 9mm) | `assets/audio/real/ppq_near.wav` | `Prepared SFX/Walther PPQ/X_39P.wav` |
 | Carl Gustav M45 (SMG 9mm) | `assets/audio/real/cg45_near.wav` | `Prepared SFX/Carl Gustav M45/G_31P.wav` |
 | Mecanica 1911 (cargador fuera/dentro, corredera, dry fire) | `assets/audio/real/1911_*.wav` | `Master Tracks/1911/A_{0,1,4,6,15,19}.wav` |
@@ -180,7 +180,7 @@ Repo: https://github.com/MoLing14725/Magdump — **MIT**.
 | Grupo | Archivos | Uso |
 | --- | --- | --- |
 | Armas militares (texturas PBR embebidas) | `assets/models/weapons/wp/wp_{ak47,m4a1,p226,m1911,awm,m24,shotgun}.glb` | armas 1P/3P reales (AK-47, M4A1, P226, M1911, AWM, M24, escopeta) |
-| Soldados riggeados | `assets/models/characters/char_soldier.glb` (50 anims: aim_*, death, reload, shoot, throw...), `char_soldier_tac.glb` (siluetas de practica) | operadores MP y blancos del aim_range |
+| Soldados riggeados | `assets/models/characters/char_soldier.glb` (50 anims: aim_*, crouch_walk, death, reload, shoot, throw...), `char_soldier_tac.glb` (88 huesos Mixamo + 17 texturas militares PBR; SIN anims embebidas: el runtime le retargetea las del soldado Magdump, tracks renombrados por prefijo) | operadores MP/Tactical y blancos del aim_range |
 
 ### Modelos 3D reales — TinyStrike (v1.4, ISC)
 
@@ -238,3 +238,51 @@ Fuente: repo Magdump (MIT), original de Poly Haven (CC0). Uso:
 Notas de integracion KayKit:
 - Rig propio (`hand.r`, `handslot.r`, 41 huesos) mirando a +Z como el resto; el juego aplica yaw 180 y mapea la familia `Rig.KAYKIT` en `character_model.gd`.
 - Atlas de textura unico 1024x1024 embebido en el GLB (importado con compresion VRAM + mipmaps).
+
+## v1.7 — Personajes humanos reales, mapas externos y disparos nuevos
+
+### Personajes: SOLO humanos riggeados (cambio de roster)
+
+- **ELIMINADOS del repo**: `character_male.glb`, `character_female.glb`
+  (Kenney Mini Characters) y `character_universal.glb` (Quaternius): eran los
+  "personajes cuadrados" que reporto el jugador. El fallback de primitivas
+  (`CapsuleMesh`/`BoxMesh`/`SphereMesh`) tambien se borro de `skins.gd`; si
+  faltara un GLB se monta el soldado Magdump real (nunca primitivas).
+- Roster final (LOCKER + pantalla DEPLOY): `op_ct_sgt` (TinyStrike CT),
+  `op_ct_recon` / `op_t_coyote` (Magdump MP), `op_ct_tac` / `op_t_raider`
+  (Magdump soldado tactico con 17 texturas militares, anims retargeteadas en
+  runtime), `op_ct_knight` / `op_ct_rogue` / `op_t_barbarian` / `op_t_mage`
+  (KayKit estilizados tipo "Fortnite") y `op_t_bravo` (TinyStrike T).
+
+### Mapas 3D externos (MIT)
+
+| Mapa | Origen | Licencia | Archivos |
+| --- | --- | --- | --- |
+| `dm_cargo_yard` (patio de containers 40x40 m) | https://github.com/TheDahoom/FPS-Multiplayer-Template — mapa `imports/map.glb` (geometria Blender; sin musica/sounds del repo) | **MIT** (c) 2024 Dahoom AlShaya; texturas Kenney CC0 | `assets/models/maps/dahoom_cargo_yard.glb` + `scenes/maps/dm_cargo_yard.tscn` |
+| `dm_jeheno_range` (campo de tiro 45x56 + 30x43 m) | https://github.com/Jeh3no/Godot-simple-FPS-weapon-system — layout `template_map_scene.tscn` reconstruido en CSG con materiales PBR propios | **MIT** (c) 2024 Jeh3no | `scenes/maps/dm_jeheno_range.tscn` |
+
+Ambos registrados en `scripts/match/map_registry.gd` con grupos `spawn_ct`,
+`spawn_t`, `waypoints` y bombsites A/B verificados por el autotest
+(spawns con capsula libre + grafo de navegacion con enlaces).
+
+### Disparos re-emplazados (v1.7)
+
+Los WAV de disparo de `assets/audio/real/` se regeneraron desde las tomas
+crudas 96 kHz/24-bit de **buddingmonkey FreeFirearmsSFXLibrary (CC0)**:
+recorte de un disparo por pico de energia (+60 ms de pre-roll), ventana
+0.6-0.9 s, mono 44.1 kHz 16-bit, normalizado a ~-3.5 dBFS (script
+`scripts/make_shots.py`). El pipeline (`SHOT_SETS`, `SoundPlayer`) no cambio:
+las rutas son las mismas.
+
+### Correcciones de gameplay v1.7
+
+- Mira del sniper: el zoom ya NO se dispara solo al equipar (faltaba el
+  chequeo de `Input.is_action_just_pressed("aim")`; ciclaba 1x/2x cada frame).
+- Agacharse `Ctrl` es HOLD (mantener) y los bots lo usan como crouch tactico.
+- Bots: el cuerpo/cabeza ahora siguen su `look_yaw/look_pitch` (antes el
+  modelo quedaba mirando a -Z mundial = "avatar moviendose al reves").
+- Armas 3P: pose determinista alineada a la mira (`_pose_weapons_3p`,
+  GripPoint/ForegripPoint/MuzzlePoint por arma) — nunca al reves.
+- Loot: prompt flotante `[E] Recoger/Intercambiar <arma>` con nombre del item
+  y foley + gesto de dibujado al recoger.
+- Impactos de bala por superficie (chispas CPU + sonido metal/madera/generico).

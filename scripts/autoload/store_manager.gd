@@ -15,13 +15,13 @@ var owned := {}
 ## Catalogo: categoria -> [{id, key, price, data}]
 ## Los ids de skins/apariencias coinciden con scripts/gameplay/skins.gd.
 var catalog := {
+	# Solo humanos 3D reales (v1.7): soldados con uniformes distintos.
 	"characters": [
-		{"id": "male_default", "key": "SKIN_MALE_DEFAULT", "price": 0, "data": {"character": "male", "skin": "default"}},
-		{"id": "female_default", "key": "SKIN_FEMALE_DEFAULT", "price": 0, "data": {"character": "female", "skin": "default"}},
-		{"id": "male_navy", "key": "SKIN_MALE_NAVY", "price": 800, "data": {"character": "male", "skin": "navy"}},
-		{"id": "female_navy", "key": "SKIN_FEMALE_NAVY", "price": 800, "data": {"character": "female", "skin": "navy"}},
-		{"id": "male_desert", "key": "SKIN_MALE_DESERT", "price": 800, "data": {"character": "male", "skin": "desert"}},
-		{"id": "female_desert", "key": "SKIN_FEMALE_DESERT", "price": 800, "data": {"character": "female", "skin": "desert"}},
+		{"id": "ct_sergeant", "key": "SKIN_CT_SERGEANT", "price": 0, "data": {"character": "op_ct_sgt", "skin": "navy"}},
+		{"id": "ct_recon", "key": "SKIN_CT_RECON", "price": 0, "data": {"character": "op_ct_recon", "skin": "default"}},
+		{"id": "ct_tac", "key": "SKIN_CT_TAC", "price": 800, "data": {"character": "op_ct_tac", "skin": "default"}},
+		{"id": "t_bravo", "key": "SKIN_T_BRAVO", "price": 0, "data": {"character": "op_t_bravo", "skin": "desert"}},
+		{"id": "t_raider", "key": "SKIN_T_RAIDER", "price": 800, "data": {"character": "op_t_raider", "skin": "desert"}},
 	],
 	"weapons": [
 		{"id": "rifle_default", "key": "SKIN_RIFLE_DEFAULT", "price": 0, "data": {"weapon": "rifle", "skin": "rifle_default"}},

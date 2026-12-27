@@ -35,6 +35,21 @@ const MAPS := {
                 "key": "MAP_DM_SANDSTORM",
                 "mode": Utils.MODE_DEATHMATCH,
         },
+        # Mapas v1.7 (repositorios externos, licencia MIT):
+        #  - dm_cargo_yard: patio de containers real de TheDahoom
+        #    FPS-Multiplayer-Template (MIT) con GLB del mapa (40x40 m).
+        #  - dm_jeheno_range: campo de tiro de Jeh3no
+        #    Godot-simple-FPS-weapon-system (MIT) reconstruido en CSG.
+        "dm_cargo_yard": {
+                "scene": "res://scenes/maps/dm_cargo_yard.tscn",
+                "key": "MAP_DM_CARGO_YARD",
+                "mode": Utils.MODE_DEATHMATCH,
+        },
+        "dm_jeheno_range": {
+                "scene": "res://scenes/maps/dm_jeheno_range.tscn",
+                "key": "MAP_DM_JEHENO_RANGE",
+                "mode": Utils.MODE_DEATHMATCH,
+        },
 }
 
 const DEFAULT_MAP := "de_warehouse"

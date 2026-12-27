@@ -7,6 +7,28 @@
 - Motor: Godot 4.8 stable (features `4.8` + `GL Compatibility`)
 - Idiomas: EN / ES / PT con deteccion automatica del SO (`OS.get_locale_language()`)
 
+## v1.7 - Personajes humanos reales + mapas externos + fixes de gameplay
+
+**Personajes (adios a los "cuadrados"):**
+- ELIMINADOS los maniquies `character_male/female/universal` (Kenney Mini / Quaternius) y el fallback de primitivas (`CapsuleMesh`/`BoxMesh`). Si un GLB faltara, se monta el soldado Magdump real: NUNCA primitivas ni cajas.
+- Roster 100% humanos riggeados: 5 soldados (TinyStrike CT/T, Magdump MP y el soldado **tactico** de 17 texturas militares con animaciones retargeteadas en runtime desde el rig Magdump) + 4 estilizados KayKit tipo "Fortnite". Verificado por autotest: `operadores_solo_humanos_glb`, `sin_operadores_maniqui`, `tac_soldier_retarget`.
+
+**Mapas 3D reales de GitHub (MIT):**
+- `dm_cargo_yard`: patio de containers 40x40 m del **FPS-Multiplayer-Template de TheDahoom** (GLB real del mapa, materiales PBR por nombre de nodo).
+- `dm_jeheno_range`: campo de tiro del **simple-FPS-weapon-system de Jeh3no** (45x56 + 30x43 m, reconstruido en CSG con PBR).
+- Ambos con `spawn_ct` / `spawn_t` / `waypoints` / bombsites y verificado en CI: spawns con capsula libre y grafo de navegacion con enlaces (`spawns_libres_*`, `nav_*`).
+
+**Fixes de gameplay:**
+- **Mira del sniper**: ya no se activa sola al equipar el arma (faltaba el gate de `Input.is_action_just_pressed("aim")`: el zoom ciclaba 1x/2x cada frame y bugeaba camara/UI). El zoom SOLO con click derecho; se resetea al cambiar/recargar/disparar/morir.
+- **Agacharse = MANTENER Ctrl** (hold, sin toggle) y los bots hacen *crouch tactico* al disparar en combate.
+- **Bots de frente**: el cuerpo y la cabeza de los bots ahora siguen su aim (`look_yaw/look_pitch`): antes el modelo quedaba mirando a -Z mundial mientras caminaba/disparaba hacia otro lado ("avatar en direccion incorrecta").
+- **Arma 3P nunca al reves**: pose determinista por frame alineada a la mira (`_pose_weapons_3p`) con la empuñadura clavada en la mano derecha + anclas `GripPoint` / `ForegripPoint` / `MuzzlePoint` en cada arma y validacion de orientacion global (dot contra el frente de camara).
+- **Locomocion sin foot-sliding**: velocidad de animacion acoplada a `velocity.length()` en walk/sprint/caminata agachada (el soldado Magdump trae `aim_crouch_walk` reales).
+- **Loot con prompt `[E]`**: "[E] Recoger AK-47" / "[E] Intercambiar por ..." flotante en HUD + foley y gesto de dibujado al recoger.
+- **Impactos por superficie**: chispas CPU livianas + sonido real metal/madera/generico segun el nodo golpeado (trazadoras en arco por bullet drop ya existentes).
+- **Selector 1P/3P visible en el menu**: en Play Offline, Create Server y en la pantalla DEPLOY (ademas de Settings y la tecla V en partida); se guarda en `user://settings.cfg` y la partida arranca en el modo elegido.
+- **Disparos nuevos**: los WAV de `assets/audio/real/` se regeneraron desde las tomas crudas 96 kHz de FreeFirearmsSFXLibrary (CC0): recorte por pico, mono 44.1 kHz, normalizados. El autotest ahora valida que CADA disparo/foley cargue (`stream != null`) y dure > 0.05 s.
+
 ## v1.6 - Correccion de crashes + orientacion + contenido nuevo
 
 **Estabilidad (PCs de bajos recursos):**
@@ -291,7 +313,7 @@ El workflow ejecuta `--import`, `+autotest` y exporta ambos targets en cada push
 
 ## 15. Assets y creditos
 
-Todos los modelos 3D provienen de packs **CC0** de Kenney (Mini Characters, Blaster Kit, Factory Kit, City Kit Industrial) y la tipografia es **Archivo Black** (OFL 1.1). Fuente, licencias y notas de integracion: [assets/CREDITS.md](assets/CREDITS.md).
+Todos los modelos 3D provienen de packs gratuitos (CC0/MIT: Kenney, Magdump, TinyStrike, KayKit, GDQuest, TheDahoom, Jeh3no) y la tipografia es **Archivo Black** (OFL 1.1). Fuente, licencias y notas de integracion: [assets/CREDITS.md](assets/CREDITS.md).
 
 ## 16. Licencia
 

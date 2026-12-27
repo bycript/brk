@@ -10,7 +10,7 @@ extends Node3D
 
 const MATCH_MANAGER := preload("res://scripts/match/match_manager.gd")
 const HUD_SCENE := "res://scenes/ui/hud.tscn"
-const MAX_LINK_DIST := 10.0
+const MAX_LINK_DIST := 14.0
 ## Respawn: leve elevacion sobre el marcador para no nacer clavado en el
 ## piso, y distancia minima entre spawns ocupados (evita nacer dentro de
 ## otro jugador, que dejaba al peer bugueado sin vision).
@@ -121,11 +121,13 @@ func _apply_pbr_recursive(node: Node) -> void:
                 var mat: StandardMaterial3D = null
                 if lname.contains("crate") or lname.contains("box") or lname.contains("caja"):
                         mat = _pbr_material("wood")
-                elif lname.contains("container") or lname.contains("contened"):
+                elif lname.contains("container") or lname.contains("contened") \
+                                or lname.contains("cargo") or lname.contains("iso"):
                         mat = _pbr_material("metal", Color(1, 1, 1), 0.35)
                 elif lname.contains("shutter") or lname.contains("door"):
                         mat = _pbr_material("shutter", Color(1, 1, 1), 0.25)
-                elif lname.contains("rust") or lname.contains("pipe") or lname.contains("tuber"):
+                elif lname.contains("rust") or lname.contains("pipe") or lname.contains("tuber") \
+                                or lname.contains("barrel"):
                         mat = _pbr_material("rust", Color(1, 1, 1), 0.4)
                 elif lname.contains("asphalt") or lname.contains("street"):
                         mat = _pbr_material("asphalt")
@@ -139,7 +141,8 @@ func _apply_pbr_recursive(node: Node) -> void:
                         mat = _pbr_material("site", tint)
                 elif lname.contains("platform") or lname.contains("catwalk") or lname.contains("steel"):
                         mat = _pbr_material("steel", Color(1, 1, 1), 0.45)
-                elif lname.contains("floor") or lname.contains("piso") or lname.contains("ground"):
+                elif lname.contains("floor") or lname.contains("piso") or lname.contains("ground") \
+                                or lname.contains("plane"):
                         mat = _pbr_material("floor")
                 elif lname.contains("wall") or lname.contains("pared") or lname.contains("ramp"):
                         mat = _pbr_material("wall")
