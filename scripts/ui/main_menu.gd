@@ -570,7 +570,6 @@ func _page_offline() -> Control:
                         "difficulty": Utils.DIFFICULTIES[diff_ob.selected],
                         "bots": int(bots.value),
                 }))
-        )
         vbox.add_child(start)
         return vbox
 
@@ -702,7 +701,6 @@ func _page_create() -> Control:
                         "offline": false,
                         "dedicated": false,
                 }))
-        )
         vbox.add_child(start)
         return vbox
 
@@ -862,7 +860,7 @@ func _fill_operator_grid() -> void:
                 var op: Dictionary = Skins.OPERATORS[op_id]
                 var card := Button.new()
                 card.custom_minimum_size = Vector2(300, 58)
-                var selected := op_id == _op_selected
+                var selected: bool = op_id == _op_selected
                 var sb := _panel_style(CARD_BG_HOVER if selected else CARD_BG)
                 sb.border_color = ACCENT if selected else BORDER
                 card.add_theme_stylebox_override("panel", sb)
