@@ -54,6 +54,7 @@ var _op_model_root: Node3D = null
 var _op_rotation := 0.0
 var _op_grid: GridContainer = null
 var _op_info_label: Label = null
+var _home_grid: GridContainer = null
 
 
 func _ready() -> void:
@@ -336,6 +337,7 @@ func _build_home_cards(parent: Node) -> void:
         grid.add_theme_constant_override("h_separation", 26)
         grid.add_theme_constant_override("v_separation", 26)
         parent.add_child(grid)
+        _home_grid = grid
 
         _card_buttons.clear()
         _add_card(grid, "MENU_PLAY_OFFLINE", "CARD_PLAY_OFFLINE_DESC", func() -> void: _show_page("offline"))
@@ -472,8 +474,14 @@ func _show_page(page: String) -> void:
                 c.queue_free()
         if page == "":
                 _page_panel.visible = false
+                if _home_grid != null:
+                        _home_grid.visible = true
                 return
         _page_panel.visible = true
+        # Con una pagina abierta las tarjetas de inicio se ocultan (el visor
+        # 3D del operador necesita el alto completo de la ventana).
+        if _home_grid != null:
+                _home_grid.visible = false
         var titles := {
                 "offline": "OFFLINE_TITLE", "join": "JOIN_TITLE", "create": "CREATE_TITLE",
                 "locker": "LOCKER_TITLE", "settings": "SET_TITLE", "crosshair": "CROSS_TITLE",
@@ -777,10 +785,10 @@ func _page_operator() -> Control:
         var we := WorldEnvironment.new()
         var env := Environment.new()
         env.background_mode = Environment.BG_COLOR
-        env.background_color = Color(0.055, 0.055, 0.062)
+        env.background_color = Color(0.10, 0.10, 0.115)
         env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-        env.ambient_light_color = Color(0.55, 0.56, 0.6)
-        env.ambient_light_energy = 0.7
+        env.ambient_light_color = Color(0.62, 0.63, 0.68)
+        env.ambient_light_energy = 0.9
         env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
         we.environment = env
         _op_vp.add_child(we)
@@ -796,8 +804,10 @@ func _page_operator() -> Control:
         _op_cam = Camera3D.new()
         _op_cam.position = Vector3(0, 1.32, 3.1)
         _op_cam.fov = 38.0
+        _op_vp.size = Vector2i(360, 470)
         _op_vp.add_child(_op_cam)
         _op_cam.look_at_from_position(_op_cam.position, Vector3(0, 0.86, 0), Vector3.UP)
+        _op_cam.current = true
         _op_model_root = Node3D.new()
         _op_vp.add_child(_op_model_root)
 

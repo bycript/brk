@@ -21,6 +21,10 @@ func _init() -> void:
 
 
 func _initialize() -> void:
+        # En modo -s los autoloads NO se registran solos: instanciarlos a mano
+        # para que los scripts del juego (GameEvents, SettingsManager, ...)
+        # compilen y el HUD/mapas funcionen igual que en el juego real.
+        _register_autoloads()
         match mode:
                 "character_male":
                         _scene_character("res://assets/models/characters/character_male.glb", "walk")
@@ -56,11 +60,54 @@ func _initialize() -> void:
                         _scene_viewmodel("pistol")
                 "viewmodel_knife":
                         _scene_viewmodel("knife")
+                "viewmodel_shotgun":
+                        _scene_viewmodel("shotgun")
+                "operator_ct":
+                        _scene_operator("op_ct_sgt")
+                "operator_t":
+                        _scene_operator("op_t_bravo")
+                "operator_mp":
+                        _scene_operator("op_ct_recon")
+                "operator_page":
+                        change_scene_to_file("res://scenes/ui/main_menu.tscn")
+                "map_dustyard":
+                        change_scene_to_file("res://scenes/maps/de_dustyard.tscn")
+                "map_dustyard_top":
+                        change_scene_to_file("res://scenes/maps/de_dustyard.tscn")
+                "map_aim_range":
+                        change_scene_to_file("res://scenes/maps/aim_range.tscn")
+                "map_aim_range_top":
+                        change_scene_to_file("res://scenes/maps/aim_range.tscn")
                 "viewmodel_grenade":
                         _scene_viewmodel("grenade")
                 "weapon_only":
                         _scene_weapon_only()
 
+
+
+## Registra los autoloads del proyecto (mismo orden que project.godot).
+func _register_autoloads() -> void:
+        var autoloads := {
+                "SettingsManager": "res://scripts/autoload/settings_manager.gd",
+                "GameEvents": "res://scripts/autoload/game_events.gd",
+                "SoundPlayer": "res://scripts/autoload/sound_player.gd",
+                "ServerResolver": "res://scripts/autoload/server_resolver.gd",
+                "NetworkManager": "res://scripts/autoload/network_manager.gd",
+                "AdminManager": "res://scripts/autoload/admin_manager.gd",
+                "StoreManager": "res://scripts/autoload/store_manager.gd",
+                "PluginManager": "res://scripts/autoload/plugin_manager.gd",
+                "Bootstrap": "res://scripts/autoload/bootstrap.gd",
+        }
+        for k in autoloads:
+                var path := str(autoloads[k])
+                if not ResourceLoader.exists(path):
+                        continue
+                var script: GDScript = load(path)
+                if script == null or not script.can_instantiate():
+                        continue
+                var node: Node = script.new()
+                node.name = k
+                root.add_child(node)
 
 func _scene_character(path: String, anim: String) -> void:
         var scene_root := Node3D.new()
@@ -314,21 +361,43 @@ func _scene_aabb(root: Node) -> AABB:
 
 func _process(_delta: float) -> bool:
         _frames += 1
-        if _frames == 12 and mode == "menu_crosshair":
+        if _frames == 12 and (mode == "menu_crosshair" or mode == "operator_page"):
                 var menu := current_scene
                 if menu != null and menu.has_method("_show_page"):
-                        menu._show_page("crosshair")
+                        if mode == "operator_page":
+                                menu._open_operator("offline", {"map": "de_warehouse", "difficulty": "medium", "bots": 2})
+                        else:
+                                menu._show_page("crosshair")
         if _frames == 5 and mode.ends_with("_top"):
-                # Camara aerea: tapa el HUD y mira el mapa desde arriba.
-                current_scene.get_node("HUD").visible = false
+                # Camara aerea sobre el mapa (los mapas nuevos no tienen nodo
+                # HUD propio; usar get_node_or_null).
+                var hud := current_scene.get_node_or_null("HUD")
+                if hud != null:
+                        hud.visible = false
                 var cam := Camera3D.new()
                 current_scene.add_child(cam)
                 var aabb := _scene_aabb(current_scene)
                 var c := aabb.get_center()
-                cam.position = Vector3(c.x, aabb.size.y + aabb.size.z * 0.9 + 6.0, c.z + 2.0)
-                cam.look_at(c)
+                cam.position = Vector3(c.x, maxf(30.0, aabb.size.z * 0.75), c.z + 14.0)
+                cam.look_at(Vector3(c.x, 0, c.z))
+                cam.fov = 60.0
                 cam.current = true
+        if _frames == 8 and mode.begins_with("map_") and not mode.ends_with("_top"):
+                # Vista a pie de mapa desde el borde sur (los mapas no tienen
+                # camara propia hasta que spawnea el jugador).
+                var cam2 := Camera3D.new()
+                current_scene.add_child(cam2)
+                if mode.contains("dustyard"):
+                        cam2.position = Vector3(0, 2.8, 23)
+                        cam2.look_at(Vector3(0, 1.0, -8))
+                else:
+                        cam2.position = Vector3(0, 2.2, 20)
+                        cam2.look_at(Vector3(0, 1.0, -18))
+                cam2.fov = 70.0
+                cam2.current = true
         var wait_frames := 8 if mode == "loading" else 40
+        if mode == "operator_page":
+                wait_frames = 220
         if mode.begins_with("map_") and not mode.ends_with("_top"):
                 wait_frames = 170
         if _frames == wait_frames:
@@ -338,6 +407,48 @@ func _process(_delta: float) -> bool:
                 print("[shot] guardado ", out_path, " ", img.get_size())
                 quit(0)
         return false
+
+
+## Operador v1.4: CharacterModel con el id de operador elegido.
+func _scene_operator(op_id: String) -> void:
+        var scene_root := Node3D.new()
+        root.add_child(scene_root)
+        var we := WorldEnvironment.new()
+        var env := Environment.new()
+        env.background_mode = Environment.BG_COLOR
+        env.background_color = Color(0.10, 0.10, 0.12)
+        env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+        env.ambient_light_color = Color(0.75, 0.75, 0.8)
+        env.ambient_light_energy = 0.75
+        env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+        we.environment = env
+        scene_root.add_child(we)
+        var sun := DirectionalLight3D.new()
+        sun.rotation_degrees = Vector3(-40, 28, 0)
+        sun.light_energy = 1.15
+        scene_root.add_child(sun)
+        var rim := DirectionalLight3D.new()
+        rim.rotation_degrees = Vector3(-16, 155, 0)
+        rim.light_energy = 0.45
+        rim.light_color = Color(1.0, 0.8, 0.55)
+        scene_root.add_child(rim)
+        var fm := MeshInstance3D.new()
+        var pm := PlaneMesh.new()
+        pm.size = Vector2(8, 8)
+        fm.mesh = pm
+        scene_root.add_child(fm)
+        var char_model: Node3D = load("res://scripts/gameplay/character_model.gd").new()
+        scene_root.add_child(char_model)
+        var op: Dictionary = Skins.OPERATORS.get(op_id, {})
+        char_model.build(op_id, str(op.get("skin", "default")), int(op.get("team", 1)), "bp_scout")
+        if char_model.anim_player != null:
+                var anim := "Idle" if char_model.anim_player.has_animation("Idle") else "aim_idle"
+                char_model.anim_player.play(anim)
+        var cam := Camera3D.new()
+        scene_root.add_child(cam)
+        cam.position = Vector3(1.7, 1.6, 2.9)
+        cam.look_at(Vector3(0, 1.05, 0))
+        cam.current = true
 
 
 func _scene_character_weapon() -> void:

@@ -145,7 +145,9 @@ func build(character_id: String, skin_id: String, team: int, backpack_id: String
 	_wrapper.add_child(inst)
 	_wrapper.rotation.y = PI if NEEDS_YAW.has(_model_id) else 0.0
 
-	# Normalizar altura por AABB real de la escena.
+	# Normalizar altura por AABB real de la escena (incluye la escala de las
+	# bind matrices del skin) y apoyar los pies en y=0. El eje X/Z del rig
+	# animado ya centra el cuerpo: no se desplaza horizontalmente.
 	var aabb := _scene_aabb(inst)
 	var h := maxf(aabb.size.y, 0.01)
 	var s := MODEL_HEIGHT / h
@@ -202,8 +204,8 @@ func _apply_team_visuals(inst: Node3D, skin_id: String, team: int, backpack_id: 
 		if m is BaseMaterial3D:
 			var bm := m as BaseMaterial3D
 			var tint: Color = scheme["body"]
-			bm.albedo_color = Color(tint.r * 0.35 + 0.65, tint.g * 0.35 + 0.65,
-					tint.b * 0.35 + 0.65, 1.0)
+			bm.albedo_color = Color(tint.r * 0.75 + 0.25, tint.g * 0.75 + 0.25,
+					tint.b * 0.75 + 0.25, 1.0)
 			parts["mats"].append(bm)
 	# Mochila cosmetica: modelo real (luggage GLB), sin primitivas.
 	if backpack_id != "bp_none" and Skins.BACKPACKS.has(backpack_id) and Skins.BACKPACKS[backpack_id] != null:

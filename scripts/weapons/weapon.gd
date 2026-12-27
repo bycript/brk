@@ -32,19 +32,19 @@ const MODEL_TUNE := {
         "rifle": {"path": "res://assets/models/weapons/wp/wp_ak47.glb", "scale": 1.0, "yaw": 0.0, "pitch": 0.0,
                 "path_skin": {"rifle_arctic": "res://assets/models/weapons/jeh3no/assault_rifle.glb",
                                 "rifle_gold": "res://assets/models/weapons/wp/wp_m4a1.glb"},
-                "hand_pos": Vector3(0.026, -0.085, 0.031), "hand_rot": Vector3(90, 0, 0)},
+                "hand_pos": Vector3(-0.02, 0.12, 0.0), "hand_rot": Vector3(-90, 0, 0)},
         "sniper": {"path": "res://assets/models/weapons/wp/wp_m24.glb", "scale": 1.0, "yaw": 0.0, "pitch": 0.0,
                 "path_skin": {"rifle_gold": "res://assets/models/weapons/wp/wp_awm.glb"},
-                "hand_pos": Vector3(0.02, -0.08, 0.03), "hand_rot": Vector3(90, 0, 0)},
+                "hand_pos": Vector3(-0.02, 0.12, 0.0), "hand_rot": Vector3(-90, 0, 0)},
         "shotgun": {"path": "res://assets/models/weapons/wp/wp_shotgun.glb", "scale": 1.0, "yaw": 0.0, "pitch": 0.0,
                 "path_skin": {"rifle_arctic": "res://assets/models/weapons/jeh3no/shotgun.glb"},
-                "hand_pos": Vector3(0.026, -0.08, 0.03), "hand_rot": Vector3(90, 0, 0)},
-        "pistol": {"path": "res://assets/models/weapons/wp/wp_p226.glb", "scale": 1.0, "yaw": 0.0, "pitch": 0.0,
+                "hand_pos": Vector3(-0.02, 0.12, 0.0), "hand_rot": Vector3(-90, 0, 0)},
+        "pistol": {"path": "res://assets/models/weapons/wp/wp_p226.glb", "scale": 1.35, "yaw": 0.0, "pitch": 0.0,
                 "path_skin": {"pistol_carbon": "res://assets/models/weapons/jeh3no/pistol.glb",
                                 "rifle_gold": "res://assets/models/weapons/wp/wp_m1911.glb"},
-                "hand_pos": Vector3(0.026, -0.05, 0.03), "hand_rot": Vector3(0, 0, 0)},
-        "knife": {"path": "res://assets/models/weapons/vm_knife.glb", "scale": 1.0, "yaw": 0.0, "pitch": 0.0,
-                "hand_pos": Vector3(0.03, -0.075, 0.0), "hand_rot": Vector3(90, 180, 0)},
+                "hand_pos": Vector3(-0.02, 0.12, -0.08), "hand_rot": Vector3(-90, 0, 0)},
+        "knife": {"path": "res://assets/models/weapons/vm_knife.glb", "scale": 1.6, "yaw": 0.0, "pitch": 0.0,
+                "hand_pos": Vector3(-0.02, 0.10, -0.02), "hand_rot": Vector3(-90, 0, 0)},
 }
 
 ## Foley mecanico REAL (grabaciones CC0) por tipo de arma. Claves del
@@ -127,6 +127,14 @@ func _build_visual() -> void:
                         # Centrar la geometria en el origen del arma.
                         var aabb := _merged_aabb(inst)
                         inst.position = -aabb.get_center() * float(tune.get("scale", 1.0))
+                        # Auto-alineacion: los modelos Magdump traen un nodo
+                        # Muzzle (MuzzleDeviceTip / MuzzleContact / Muzzle*).
+                        # Se calcula el yaw para que el cano apunte a -Z,
+                        # sin importar la convencion del GLB de origen.
+                        _auto_align_muzzle(inst, aabb)
+                        # Los cargadores de reserva flotantes del GLB se ocultan
+                        # (no forman parte del arma en mano).
+                        _hide_spare_mags(inst)
                         _model_root.scale = Vector3.ONE * 0.62
                         _apply_realistic_materials()
                         _build_muzzle_fx()
@@ -164,6 +172,58 @@ func _merged_aabb(root: Node3D) -> AABB:
         if first:
                 total = AABB(Vector3(-0.2, -0.2, -0.2), Vector3(0.4, 0.4, 0.4))
         return total
+
+
+## Busca un nodo cuyo nombre empiece por alguno de los prefijos (BFS).
+func _find_by_prefix(root: Node, prefixes: Array) -> Node:
+        var stack: Array = [root]
+        while not stack.is_empty():
+                var n: Node = stack.pop_front()
+                for p in prefixes:
+                        if str(n.name).begins_with(str(p)):
+                                return n
+                for c in n.get_children():
+                        stack.append(c)
+        return null
+
+
+## Orienta el modelo para que el cano (nodo Muzzle) apunte a -Z.
+func _auto_align_muzzle(inst: Node3D, aabb: AABB) -> void:
+        var muzz := _find_by_prefix(inst, ["MuzzleDeviceTip", "MuzzleContact", "MuzzleDevice", "Muzzle"])
+        if muzz == null or not (muzz is Node3D):
+                return
+        var xf := Transform3D.IDENTITY
+        var n: Node = muzz
+        var chain: Array = []
+        while n != null and n != inst:
+                chain.append(n)
+                n = n.get_parent()
+        for i in range(chain.size() - 1, -1, -1):
+                if chain[i] is Node3D:
+                        xf = xf * (chain[i] as Node3D).transform
+        var mpos: Vector3 = xf.origin
+        var dir := mpos - aabb.get_center()
+        dir.y = 0.0
+        if dir.length_squared() < 0.0001:
+                return
+        dir = dir.normalized()
+        # Yaw tal que R(yaw) * dir = (0, 0, -1)
+        var yaw := atan2(dir.x, -dir.z)
+        inst.rotation = Basis(Vector3.UP, yaw) * inst.rotation
+
+
+## Oculta cargadores de reserva / partes sueltas del GLB de origen.
+func _hide_spare_mags(inst: Node3D) -> void:
+        var stack: Array = [inst]
+        while not stack.is_empty():
+                var n: Node = stack.pop_back()
+                var lname := str(n.name).to_lower()
+                if lname.begins_with("spare") or lname.contains("sparemagazine"):
+                        if n is Node3D:
+                                (n as Node3D).visible = false
+                                continue
+                for c in n.get_children():
+                        stack.append(c)
 
 
 func _apply_realistic_materials() -> void:
