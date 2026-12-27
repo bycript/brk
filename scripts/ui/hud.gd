@@ -46,6 +46,7 @@ var _killfeed: VBoxContainer = null
 var _toast_label: Label = null
 var _flash_rect: ColorRect = null
 var _damage_rect: ColorRect = null
+var _smoke_rect: ColorRect = null
 var _progress: ProgressBar = null
 var _progress_label: Label = null
 var _progress_kind := ""
@@ -75,6 +76,11 @@ var _cross_dot: ColorRect = null
 var _cross_dot_outline: ColorRect = null
 var _hit_marker: Control = null
 var _cross_gap := 7.0
+## Capa UI de alta prioridad: crosshair/scope por ENCIMA del juego y por DEBAJO
+## del flash; los overlays (flash/humo/dano) en una capa aun mas alta.
+var _fx_layer: CanvasLayer = null
+var _overlay_layer: CanvasLayer = null
+var _hs_icon: Texture2D = null
 
 # Overlay de mira telescopica (sniper 1x / 2x).
 var _scope_overlay: Control = null
@@ -92,6 +98,7 @@ var _toast_queue: Array = []
 var _toast_time := 0.0
 var _flash_strength := 0.0
 var _flash_left := 0.0
+var _flash_total := 2.0
 var _damage_strength := 0.0
 var _hit_time := 0.0
 var _accum := 0.0
@@ -100,6 +107,8 @@ var _accum := 0.0
 func _ready() -> void:
         if ResourceLoader.exists(NUM_FONT):
                 _num_font = load(NUM_FONT)
+        if ResourceLoader.exists("res://assets/ui/icon_headshot.png"):
+                _hs_icon = load("res://assets/ui/icon_headshot.png")
         _build_hud()
         GameEvents.local_health_changed.connect(_on_health)
         GameEvents.local_weapon_changed.connect(_on_weapon)
@@ -125,6 +134,8 @@ func _ready() -> void:
         GameEvents.scores_changed.connect(func() -> void:
                 if _scoreboard != null and _scoreboard.visible:
                         _build_scoreboard_rows())
+        # La mira se aplica EN VIVO al cambiar ajustes (volver de Settings).
+        SettingsManager.settings_changed.connect(_apply_crosshair_style)
         _on_camera_mode(SettingsManager.camera_mode)
 
 
@@ -158,12 +169,16 @@ func _process(delta: float) -> void:
                 _update_slots()
                 _update_reload_bar()
 
-        # Flash overlay fade.
+        # Flash overlay fade (1.5-4.0 s segun intensidad, decae suave).
         if _flash_left > 0.0:
                 _flash_left -= delta
-                _flash_rect.color.a = clampf(_flash_strength * (_flash_left / maxf(_flash_strength * 2.5, 0.2)), 0.0, 1.0)
+                var k := clampf(_flash_left / maxf(_flash_total, 0.2), 0.0, 1.0)
+                _flash_rect.color.a = _flash_strength * (k * k)
                 if _flash_left <= 0.0:
                         _flash_rect.color.a = 0.0
+        # Overlay de humo: si la camara local esta dentro de una nube, se tapa
+        # la vision con gris sutil (estilo CS:GO).
+        _update_smoke_overlay()
         # Vignette de dano.
         if _damage_strength > 0.0:
                 _damage_strength = maxf(0.0, _damage_strength - delta * 1.4)
@@ -256,19 +271,36 @@ func _build_hud() -> void:
         root.mouse_filter = Control.MOUSE_FILTER_IGNORE
         add_child(root)
 
-        _build_crosshair(root)
+        # Capas de UI altas: crosshair (88) y overlays de pantalla (92).
+        # El flash/humo tapa el juego pero el crosshair sigue visible bajo el
+        # flash (como en CS). mouse_filter ignorado en todo.
+        _fx_layer = CanvasLayer.new()
+        _fx_layer.name = "FXLayer"
+        _fx_layer.layer = 88
+        add_child(_fx_layer)
+        _overlay_layer = CanvasLayer.new()
+        _overlay_layer.name = "OverlayLayer"
+        _overlay_layer.layer = 92
+        add_child(_overlay_layer)
 
-        # Overlay flash + vignette.
+        _build_crosshair(_fx_layer)
+
+        # Overlays fullscreen: flash + humo + vignette (capa mas alta).
         _flash_rect = ColorRect.new()
         _flash_rect.color = Color(1, 1, 1, 0)
         _flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
         _flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        root.add_child(_flash_rect)
+        _overlay_layer.add_child(_flash_rect)
+        _smoke_rect = ColorRect.new()
+        _smoke_rect.color = Color(0.72, 0.72, 0.74, 0)
+        _smoke_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+        _smoke_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        _overlay_layer.add_child(_smoke_rect)
         _damage_rect = ColorRect.new()
         _damage_rect.color = Color(0.8, 0.1, 0.05, 0)
         _damage_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
         _damage_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        root.add_child(_damage_rect)
+        _overlay_layer.add_child(_damage_rect)
 
         _build_top_bar(root)
         _build_killfeed(root)
@@ -376,8 +408,9 @@ func _build_hud() -> void:
         _build_pause(root)
 
 
-func _build_crosshair(root: Control) -> void:
+func _build_crosshair(root: Node) -> void:
         var cross := Control.new()
+        cross.name = "Crosshair"
         cross.set_anchors_preset(Control.PRESET_FULL_RECT)
         cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
         root.add_child(cross)
@@ -408,7 +441,7 @@ func _build_crosshair(root: Control) -> void:
         _apply_crosshair_style()
 
 
-func _add_cross_line(parent: Control, size: Vector2, color: Color) -> ColorRect:
+func _add_cross_line(parent: Node, size: Vector2, color: Color) -> ColorRect:
         var r := ColorRect.new()
         r.color = color
         r.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -437,10 +470,16 @@ func _update_crosshair(_delta: float) -> void:
         var lp: Node = _local_player()
         var speed := 0.0
         var spread := 0.0
+        var alive := false
         if lp != null and is_instance_valid(lp):
+                alive = bool(lp.alive)
                 speed = Vector2(lp.velocity.x, lp.velocity.z).length()
                 if lp.current_weapon != null and is_instance_valid(lp.current_weapon):
                         spread = float(lp.current_weapon.spread)
+        # La mira solo se ve jugando: oculta con sniper con zoom, en pausa,
+        # en menus/paneles y muerto (ahi no hay con que apuntar).
+        var cross_allowed: bool = alive and zoom_stage_hud() == 0 \
+                        and not (_pause_panel != null and _pause_panel.visible)
         # T-shape: sin tramo superior (la primera linea se oculta).
         var hide_top := SettingsManager.cross_preset == "tshape"
         # Solo punto: sin brazos.
@@ -470,7 +509,8 @@ func _update_crosshair(_delta: float) -> void:
         ]
         for i in 4:
                 var r: ColorRect = _cross_lines[i]
-                var show: bool = not dot_only and not (hide_top and i == 0) and size > 0.5
+                var show: bool = cross_allowed and not dot_only \
+                                and not (hide_top and i == 0) and size > 0.5
                 r.visible = show
                 r.offset_left = offs[i][0].x
                 r.offset_top = offs[i][0].y
@@ -483,20 +523,30 @@ func _update_crosshair(_delta: float) -> void:
                 ol.offset_right = out_offs[i][1].x
                 ol.offset_bottom = out_offs[i][1].y
         var dot_half := maxf(thick * 0.6, 1.0)
+        _cross_dot.visible = cross_allowed and SettingsManager.cross_dot
         _cross_dot.offset_left = -dot_half
         _cross_dot.offset_top = -dot_half
         _cross_dot.offset_right = dot_half
         _cross_dot.offset_bottom = dot_half
+        _cross_dot_outline.visible = _cross_dot.visible and SettingsManager.cross_outline
         _cross_dot_outline.offset_left = -dot_half - 1
         _cross_dot_outline.offset_top = -dot_half - 1
         _cross_dot_outline.offset_right = dot_half + 1
         _cross_dot_outline.offset_bottom = dot_half + 1
 
 
+## Nivel de zoom activo del jugador local (0 = sin zoom: mira normal visible).
+func zoom_stage_hud() -> int:
+        var lp: Node = _local_player()
+        if lp == null or not is_instance_valid(lp):
+                return 0
+        return int(lp.get("zoom_stage"))
+
+
 ## ------------------------------------------------------------------ mira sniper
 ## Overlay fullscreen estilo CS:GO: pantalla negra con recorte circular,
 ## reticula fina con marcas, viñeta y leyenda del nivel de zoom (1x / 2x).
-func _build_scope_overlay(root: Control) -> void:
+func _build_scope_overlay(root: Node) -> void:
         _scope_overlay = Control.new()
         _scope_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
         _scope_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -915,6 +965,15 @@ func _on_kill(killer: String, victim: String, weapon: String, headshot: bool) ->
         wtag.add_theme_color_override("font_color", TEXT_DIM)
         row.add_child(wtag)
         if headshot:
+                # Icono de headshot (silueta de cabeza con mira) + texto HS.
+                if _hs_icon != null:
+                        var hs_ic := TextureRect.new()
+                        hs_ic.texture = _hs_icon
+                        hs_ic.custom_minimum_size = Vector2(20, 20)
+                        hs_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+                        hs_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+                        hs_ic.modulate = Color(1.0, 0.35, 0.28)
+                        row.add_child(hs_ic)
                 var hs := Label.new()
                 hs.text = TranslationServer.translate("HUD_HEADSHOT_SHORT")
                 hs.add_theme_font_size_override("font_size", 11)
@@ -956,9 +1015,35 @@ func _on_bomb_state(state: int, site: String) -> void:
 
 
 func _on_flash(intensity: float) -> void:
-        _flash_strength = clampf(intensity, 0.05, 1.0)
-        _flash_left = 2.5 * _flash_strength
-        _flash_rect.color.a = _flash_strength
+        var f := clampf(intensity, 0.05, 1.0)
+        _flash_strength = f
+        # Duracion proporcional: de frente y cerca ~4 s; de costado/lejos 1.5 s.
+        _flash_total = lerpf(1.5, 4.0, f)
+        _flash_left = _flash_total
+        _flash_rect.color.a = f
+
+
+## Overlay gris de humo cuando la camara local esta dentro de la nube.
+func _update_smoke_overlay() -> void:
+        if _smoke_rect == null:
+                return
+        var level := 0.0
+        var cam := get_viewport().get_camera_3d()
+        if cam != null:
+                var eye := cam.global_position
+                for z in GameEvents.smoke_zones:
+                        var node: Node = z.get("node")
+                        if node == null or not is_instance_valid(node):
+                                continue
+                        var pos: Vector3 = z.get("pos")
+                        var radius: float = float(z.get("radius", 3.4))
+                        var d := eye.distance_to(pos)
+                        if d < radius:
+                                # Densidad: 1.0 en el centro -> 0.0 en el borde.
+                                var k := 1.0 - d / radius
+                                level = maxf(level, k)
+        var target := clampf(level * 0.82, 0.0, 0.82)
+        _smoke_rect.color.a = lerpf(_smoke_rect.color.a, target, 0.15)
 
 
 func _on_damage(amount: float, _dir: Vector3) -> void:
@@ -1010,6 +1095,8 @@ func _on_local_respawned() -> void:
         _flash_rect.color.a = 0.0
         _damage_strength = 0.0
         _damage_rect.color.a = 0.0
+        if _smoke_rect != null:
+                _smoke_rect.color.a = 0.0
         _death_label.visible = false
         _progress_kind = ""
         _progress.visible = false

@@ -9,6 +9,7 @@
 extends Node3D
 
 const MATCH_MANAGER := preload("res://scripts/match/match_manager.gd")
+const HUD_SCENE := "res://scenes/ui/hud.tscn"
 const MAX_LINK_DIST := 10.0
 ## Respawn: leve elevacion sobre el marcador para no nacer clavado en el
 ## piso, y distancia minima entre spawns ocupados (evita nacer dentro de
@@ -16,6 +17,9 @@ const MAX_LINK_DIST := 10.0
 const SPAWN_LIFT := 0.15
 const SPAWN_MIN_DIST := 2.0
 const SPAWN_USED_RADIUS := 1.5
+## Grilla radial de respaldo cuando el marcador elegido queda bloqueado.
+const RADIAL_RADII := [1.2, 2.0, 2.8, 3.6]
+const RADIAL_DIRS := 8
 
 var spawn_points_ct: Array = []
 var spawn_points_t: Array = []
@@ -33,11 +37,26 @@ func _ready() -> void:
         GameEvents.current_map = self
         GameEvents.match_manager = null
         _collect()
+        _ensure_hud()
         _apply_environment()
         _apply_pbr_materials()
         call_deferred("_build_nav_graph")
         call_deferred("_bake_navmesh")
         call_deferred("_create_match_manager")
+
+
+## El HUD es obligatorio en TODOS los mapas (mira, vida, killfeed...). Si la
+## escena no lo instancia, se agrega aqui (de_dustyard y aim_range no lo
+## traian: por eso no se veia la mira al jugarlos).
+func _ensure_hud() -> void:
+        var existing := get_tree().root.find_child("HUD", true, false)
+        if existing != null and existing is CanvasLayer:
+                return
+        if not ResourceLoader.exists(HUD_SCENE):
+                return
+        var hud: Node = (load(HUD_SCENE) as PackedScene).instantiate()
+        hud.name = "HUD"
+        add_child(hud)
 
 
 ## ------------------------------------------------------------------ materiales PBR
@@ -312,7 +331,47 @@ func pick_spawn(team: int) -> Vector3:
         _spawn_cursor[team] = (best_i + 1) % list.size()
         var pos: Vector3 = list[best_i]
         _used_spawns.append(pos)
-        return pos + Vector3(0, SPAWN_LIFT, 0)
+        # Validacion final: si el punto elegido esta bloqueado por otro jugador
+        # o por geometria, se busca una posicion libre en una grilla radial
+        # alrededor (shapecast contra el mundo + distancia minima 1.6 m).
+        var final_pos := _resolve_spawn_position(pos, actor_pos)
+        return final_pos + Vector3(0, SPAWN_LIFT, 0)
+
+
+## Grilla radial segura alrededor del spawn elegido: radios crecientes en 8
+## direcciones; devuelve el primer candidato libre (sin pared con shapecast
+## y a >= SPAWN_MIN_DIST de cualquier actor vivo). Si todo falla, el punto
+## original con elevacion (el unstuck del jugador termina de resolver).
+func _resolve_spawn_position(origin: Vector3, actor_pos: Array) -> Vector3:
+        if _spawn_position_clear(origin, actor_pos):
+                return origin
+        for r in RADIAL_RADII:
+                var radius: float = float(r)
+                for d in RADIAL_DIRS:
+                        var ang := TAU * float(d) / float(RADIAL_DIRS)
+                        var cand := origin + Vector3(cos(ang) * radius, 0, sin(ang) * radius)
+                        if _spawn_position_clear(cand, actor_pos):
+                                return cand
+        return origin
+
+
+## Un lugar es valido si: no hay pared/geometria ocupando la capsula
+## (ShapeCast contra capa 1 del mundo) y queda a >= 1.6 m de actores vivos.
+func _spawn_position_clear(p: Vector3, actor_pos: Array) -> bool:
+        for ap in actor_pos:
+                if ap.distance_to(p) < SPAWN_MIN_DIST:
+                        return false
+        var space := get_world_3d().direct_space_state
+        var params := PhysicsShapeQueryParameters3D.new()
+        var cap := CapsuleShape3D.new()
+        cap.radius = 0.35
+        cap.height = 1.75
+        params.shape = cap
+        params.transform = Transform3D(Basis.IDENTITY, p + Vector3(0, 0.95, 0))
+        params.collision_mask = 1
+        params.exclude = []
+        var hits: Array = space.intersect_shape(params, 4)
+        return hits.is_empty()
 
 
 func _spawn_point_used(p: Vector3) -> bool:

@@ -47,9 +47,14 @@ const VM_WPOS_ARMS := Vector3(0.0, -0.26, 0.02)
 const SLOT_SNIPER := 5
 const SLOT_SHOTGUN := 4
 const BASE_FOV := 90.0
-## Lanzamiento de granadas: velocidad larga (click izq) y corta/baja (click der).
-const GRENADE_THROW_LONG := Vector3(16.0, 4.0, 0.0)
-const GRENADE_THROW_LOB := Vector3(8.5, 2.6, 0.0)
+## Lanzamiento de granadas estilo CS: velocidad larga (click izq, arco
+## controlado ~22 m) y corta/baja (click der, lob a los pies ~8 m).
+const GRENADE_THROW_LONG := Vector3(13.0, 4.4, 0.0)
+const GRENADE_THROW_LOB := Vector3(6.6, 2.8, 0.0)
+## Gracia anti-superposicion: tras el spawn, la colision jugador-contra-jugador
+## queda desactivada 0.3 s para no quedar trabados uno dentro del otro.
+const SPAWN_GRACE := 0.3
+const LAYER_PLAYERS := 2
 
 # ---------------------------------------------------------------- identidad
 var net_id := 0
@@ -150,11 +155,15 @@ var _was_on_floor := true
 var _sway_look := Vector2.ZERO
 var _bob_time := 0.0
 var _fall_speed := 0.0
+var _spawn_grace_left := 0.0
 
 
 func _ready() -> void:
         # Shape propio por instancia (para agacharse sin tocar el recurso global).
         _collision.shape = _collision.shape.duplicate()
+        # Gracia de spawn tambien en el primer spawn (no solo en respawn).
+        _spawn_grace_left = SPAWN_GRACE
+        collision_mask = int(collision_mask) & ~LAYER_PLAYERS
         _build_hitboxes()
         _build_stand_check()
         _build_stuck_check()
@@ -277,9 +286,12 @@ func _read_input() -> void:
                 elif Input.is_action_just_pressed("aim"):
                         _throw_equipped(false)
         else:
+                # Cuchillo: click derecho = punalada fuerte (lenta, mas dano).
+                if current_weapon != null and bool(current_weapon.stats.get("melee", false)) \
+                                        and current_weapon.has_method("try_fire_secondary"):
+                        current_weapon.try_fire_secondary()
                 # Sniper: el click derecho alterna sin zoom -> 1x -> 2x.
-                if Input.is_action_just_pressed("aim") and current_weapon != null \
-                                        and bool(current_weapon.stats.get("scope", false)):
+                elif current_weapon != null and bool(current_weapon.stats.get("scope", false)):
                         _set_zoom((zoom_stage + 1) % 3)
 
 
@@ -328,10 +340,24 @@ func _handle_movement(delta: float) -> void:
 
         move_and_slide()
         _update_crouch(crouching, delta)
+        _update_spawn_grace(delta)
         # Sonido de aterrizaje (solo si la caida fue apreciable).
         if is_local and alive and not _was_on_floor and is_on_floor():
                 SoundPlayer.play_ui("land", -8.0)
         _was_on_floor = is_on_floor()
+
+
+## Gracia de spawn: ignora colisiones contra otros jugadores durante los
+## primeros 0.3 s (evita quedar clavado si nacen en puntos vecinos).
+func _update_spawn_grace(delta: float) -> void:
+        if _spawn_grace_left <= 0.0:
+                return
+        _spawn_grace_left = maxf(0.0, _spawn_grace_left - delta)
+        var mask := int(collision_mask)
+        if _spawn_grace_left > 0.0:
+                collision_mask = mask & ~LAYER_PLAYERS
+        else:
+                collision_mask = mask | LAYER_PLAYERS
 
 
 func _update_crouch(crouching: bool, delta: float) -> void:
@@ -1035,9 +1061,29 @@ func rpc_damaged(amount: float, from_dir: Vector3, hp: float, arm: float) -> voi
 ## la camara del jugador y se la envia a este peer.
 @rpc("authority", "call_remote", "reliable")
 func rpc_flash(intensity: float) -> void:
+        apply_flash_local(intensity)
+
+
+## Aplica el flash EN ESTE peer. Los peers remotos lo reciben via rpc_flash;
+## el jugador local del HOST se aplica DIRECTO (el rpc del host a si mismo
+## con call_remote no se entrega: por eso el flashbang no flasheaba offline).
+func apply_flash_local(intensity: float) -> void:
+        if not is_local:
+                return
+        var f := clampf(intensity, 0.0, 1.0)
+        GameEvents.flash_local.emit(f)
+        SoundPlayer.play_ui("flash", -4.0)
+        if f > 0.5:
+                SoundPlayer.play_ui("tinnitus", -8.0 + f * 4.0)
+
+
+## Dano: entrega el rpc a los peers remotos y aplica DIRECTO al jugador local
+## del host (misma correccion que el flash).
+func notify_victim_damage(amount: float, from_dir: Vector3, hp: float, arm: float) -> void:
         if is_local:
-                GameEvents.flash_local.emit(clampf(intensity, 0.0, 1.0))
-                SoundPlayer.play_ui("flash", -4.0)
+                rpc_damaged(amount, from_dir, hp, arm)
+        else:
+                rpc("rpc_damaged", amount, from_dir, hp, arm)
 
 
 ## RIDs a excluir en raycasts de balas (cuerpo + hitboxes propios).
@@ -1293,6 +1339,9 @@ func reset_for_round(pos: Vector3, yaw: float) -> void:
         look_yaw = yaw
         look_pitch = 0.0
         velocity = Vector3.ZERO
+        # Gracia anti-superposicion: sin colision contra jugadores 0.3 s.
+        _spawn_grace_left = SPAWN_GRACE
+        collision_mask = int(collision_mask) & ~LAYER_PLAYERS
         health = 100.0
         armor = 100.0
         grenades = {Utils.GRENADE_HE: 1, Utils.GRENADE_FLASH: 2, Utils.GRENADE_SMOKE: 1}
@@ -1389,11 +1438,20 @@ func _handle_footsteps(delta: float) -> void:
 ## ------------------------------------------------------------------ construccion visual
 var _hitboxes: Array = []
 
+## Hitboxes por zona del cuerpo (estilo CS:GO). Multiplicadores en
+## Utils.ZONE_MULT: head 4.0 (one-shot rifle/sniper) / chest 1.0 /
+## stomach 1.15 / arms 0.75 / legs 0.6.
 func _build_hitboxes() -> void:
         _hitboxes.clear()
         _hitboxes.append(_make_hitbox("hitbox_head", Utils.ZONE_HEAD, _sphere(0.19), Vector3(0, 1.58, 0)))
-        _hitboxes.append(_make_hitbox("hitbox_torso", Utils.ZONE_TORSO, _box(Vector3(0.44, 0.62, 0.34)), Vector3(0, 1.0, 0)))
-        _hitboxes.append(_make_hitbox("hitbox_limbs", Utils.ZONE_LIMBS, _box(Vector3(0.52, 0.6, 0.4)), Vector3(0, 0.38, 0)))
+        # Torso dividido: pecho (arriba) y estomago/cadera (abajo).
+        _hitboxes.append(_make_hitbox("hitbox_chest", Utils.ZONE_CHEST, _box(Vector3(0.44, 0.40, 0.34)), Vector3(0, 1.20, 0)))
+        _hitboxes.append(_make_hitbox("hitbox_stomach", Utils.ZONE_STOMACH, _box(Vector3(0.40, 0.34, 0.30)), Vector3(0, 0.86, 0)))
+        # Brazos: dos cajones finos a los costados del pecho.
+        _hitboxes.append(_make_hitbox("hitbox_arm_l", Utils.ZONE_ARMS, _box(Vector3(0.16, 0.48, 0.30)), Vector3(-0.30, 1.20, 0)))
+        _hitboxes.append(_make_hitbox("hitbox_arm_r", Utils.ZONE_ARMS, _box(Vector3(0.16, 0.48, 0.30)), Vector3(0.30, 1.20, 0)))
+        # Piernas / pies.
+        _hitboxes.append(_make_hitbox("hitbox_legs", Utils.ZONE_LEGS, _box(Vector3(0.50, 0.70, 0.36)), Vector3(0, 0.42, 0)))
 
 
 func _make_hitbox(nname: String, zone: String, shape: Shape3D, pos: Vector3) -> Area3D:

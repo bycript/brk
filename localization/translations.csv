@@ -143,6 +143,8 @@ DIFF_MEDIUM,Medium,Medio,Medio
 DISPLAY_FULLSCREEN,Fullscreen,Pantalla completa,Tela cheia
 DISPLAY_WINDOWED,Windowed (1280x720),Ventana (1280x720),Janela (1280x720)
 LOADING_ASSETS,Loading assets...,Cargando recursos...,Carregando recursos...
+LOADING_MAP,Loading map,Cargando mapa,Carregando mapa
+LOADING_STATUS,Preparing the match...,Preparando la partida...,Preparando a partida...
 LOADING_READY,Ready,Listo,Pronto
 LOOT_HINT_SWAP,Press E to swap weapon,Presiona E para intercambiar arma,Pressione E para trocar arma
 MENU_NAV_SERVERS,Servers,Servidores,Servidores

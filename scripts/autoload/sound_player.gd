@@ -88,6 +88,8 @@ const ALIASES := {
         "explosion": "explosion/explosionCrunch_000",
         "explosion_low": "explosion/lowFrequency_explosion_000",
         "flash": "explosion/explosionCrunch_002",
+        # La detonacion del humo no tiene grabacion propia: whoomp grave real.
+        "smoke": "explosion/lowFrequency_explosion_000",
         "hit": "ui/tick_001", "hurt": "impacts/impact_punch_medium_000",
         "beep": "ui/tick_001", "beep_fast": "ui/tick_002",
         "planted": "ui/confirmation_001", "defused": "ui/confirmation_003",
@@ -96,9 +98,24 @@ const ALIASES := {
 }
 
 
+## Pool de AudioStreamPlayer reutilizables para sonidos no posicionales
+## (UI, disparos locales, avisos). Reusar nodos evita el churn de crear/liberar
+## un nodo por sonido y garantiza que rafagas rapidas de disparos automaticos
+## no se corten entre si: si todos los del pool estan ocupados se crea un nodo
+## temporal extra (nunca se pierde un tiro).
+const UI_POOL_SIZE := 24
+var _ui_pool: Array = []
+var _pool_idx := 0
+
+
 func _ready() -> void:
         _index_internal()
         _index_external()
+        for i in UI_POOL_SIZE:
+                var p := AudioStreamPlayer.new()
+                p.bus = "Master"
+                add_child(p)
+                _ui_pool.append(p)
 
 
 ## Indexa TODO assets/audio recursivamente (solo rutas, sin cargar streams).
@@ -132,27 +149,45 @@ func _scan_audio_dir(dir_path: String, prefix: String) -> void:
 
 
 func has_sound(sound: String) -> bool:
-        return streams.has(sound) or _paths.has(sound) or external_streams.has(sound)
+        if streams.has(sound) or _paths.has(sound) or external_streams.has(sound):
+                return true
+        # Los alias de compatibilidad tambien cuentan como sonido disponible.
+        if ALIASES.has(sound) and _paths.has(str(ALIASES[sound])):
+                return true
+        return false
 
 
-## Reproduce un sonido no posicional (UI, avisos locales). Ruta Master.
+## Reproduce un sonido no posicional (UI, avisos, disparo local). Reusa el
+## pool; si no hay nodo libre (rafaga muy larga) crea uno temporal extra.
 func play_ui(sound: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
         var stream := _get_stream(sound)
         if stream == null:
                 return
-        var p := AudioStreamPlayer.new()
-        p.stream = stream
-        p.volume_db = volume_db
-        p.pitch_scale = maxf(0.05, pitch)
-        p.bus = "Master"
-        add_child(p)
-        p.play()
-        p.finished.connect(p.queue_free)
+        # Elegir el siguiente nodo del pool que no este reproduciendo.
+        var player: AudioStreamPlayer = null
+        var tries := 0
+        while tries < UI_POOL_SIZE:
+                _pool_idx = (_pool_idx + 1) % UI_POOL_SIZE
+                var cand := _ui_pool[_pool_idx] as AudioStreamPlayer
+                if cand != null and not cand.playing:
+                        player = cand
+                        break
+                tries += 1
+        if player == null:
+                player = AudioStreamPlayer.new()
+                player.bus = "Master"
+                add_child(player)
+                player.finished.connect(player.queue_free)
+        player.stream = stream
+        player.volume_db = volume_db
+        player.pitch_scale = maxf(0.05, pitch)
+        player.play()
 
 
-## Disparo realista: el tiro LOCAL del jugador usa grabaciones cercanas CC0;
-## los disparos ajenos (posicional) usan la variante "world" de Magdump con
-## atenuacion. Pitch aleatorio 0.94-1.06: ningun disparo suena igual.
+## Disparo realista: el tiro LOCAL del jugador usa grabaciones cercanas CC0
+## (AudioStreamPlayer 2D, sin atenuacion rota); los disparos ajenos
+## (posicional) usan la variante "world" de Magdump con atenuacion 3D.
+## Pitch aleatorio 0.94-1.06: ningun disparo suena igual.
 func play_shot(weapon_id: String, pos = null, volume_db: float = 0.0) -> void:
         var gunset: Dictionary = SHOT_SETS.get(weapon_id, {})
         var kind := "world" if pos != null else "local"
@@ -162,7 +197,9 @@ func play_shot(weapon_id: String, pos = null, volume_db: float = 0.0) -> void:
         var sound := str(variants[randi() % variants.size()])
         var pitch := randf_range(0.94, 1.06)
         if pos == null:
-                play_ui(sound, volume_db, pitch)
+                # Tiro propio: mas presente (+2 dB sobre el valor pedido) y sin
+                # atenuacion (AudioStreamPlayer 2D).
+                play_ui(sound, minf(volume_db + 2.0, 0.0), pitch)
         else:
                 play_at_3d(sound, pos, volume_db, 90.0, pitch)
 

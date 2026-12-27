@@ -11,6 +11,7 @@ extends Node
 const DEFAULT_PORT := 7777
 const BOT_ID_BASE := 9000
 const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
+const SCENE_LOADER := preload("res://scripts/ui/scene_loader.gd")
 
 ## Registro de jugadores: net_id -> {name, team, character_id, skin_*,
 ## is_bot, admin, kills, deaths, difficulty?}
@@ -416,5 +417,24 @@ func _sanitize_info(info: Dictionary) -> Dictionary:
         }
 
 
+## Cambio de escena CON pantalla de carga: overlay Rockstar (fondo oscuro,
+## logo, nombre del mapa, barra dorada) con progreso REAL via
+## ResourceLoader.load_threaded_request/get_status. Al terminar hace un
+## fade-in limpio a la partida. Aplica a Play Offline, Join, Create y a los
+## cambios de mapa votados.
 func _do_change_scene(path: String) -> void:
-        get_tree().change_scene_to_file.call_deferred(path)
+        call_deferred("_do_change_scene_deferred", path)
+
+
+func _do_change_scene_deferred(path: String) -> void:
+        var tree := get_tree()
+        if tree == null or tree.root == null:
+                return
+        # Si ya hay un loader activo, reemplazarlo (evita overlays apilados).
+        for c in tree.root.get_children():
+                if c is SceneLoader:
+                        c.queue_free()
+        var loader: SceneLoader = SCENE_LOADER.new()
+        loader.name = "SceneLoader"
+        tree.root.add_child(loader)
+        loader.load_scene(path)

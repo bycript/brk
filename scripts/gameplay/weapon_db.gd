@@ -85,7 +85,10 @@ const STATS := {
         },
         "knife": {
                 "key": "WPN_KNIFE",
-                "damage": 55.0,
+                # Dano de referencia del cuchillo (clamp del servidor). Los
+                # ataques reales envian override: tajo 35 / punalada 65 /
+                # backstab 100 (ver weapon.gd KNIFE_*_DAMAGE).
+                "damage": 100.0,
                 "fire_rate": 0.5,
                 "mag": 0,
                 "reserve": 0,

@@ -243,6 +243,20 @@ godot --headless --path . -- +autotest_net code=BRK-4821   # cliente de prueba (
 
 El workflow ejecuta `--import`, `+autotest` y exporta ambos targets en cada push a `main`.
 
+## 13b. Correcciones v1.5 (gameplay, visual y audio)
+
+- **Orientacion de armas y granadas corregida**: cada GLB usa yaw explicito verificado (SteelTide -Z, Jeh3no +X, blaster +Z), pivot del modelo en la empuadura y chequeo matematico runtime (canion vs -Z de la camara, producto punto > 0.9, con autocorreccion).
+- **Recarga realista**: mag out -> el cargador vacio cae al piso como `RigidBody3D` (malla real del GLB, se borra a los 4 s) -> mag in -> cerrojo, con foley sincronizado.
+- **Mira estilo CS:GO** visible y ajustable (color/tamano/grosor/hueco/punto/contorno/dinamica), en `CanvasLayer` alta, oculta con zoom de sniper/pausa/muerte y aplicada en vivo desde Settings (persistida en `user://settings.cfg`).
+- **Dano por zona**: cabeza one-shot (rifle/sniper incluso con casco), pecho 100%, estomago 115%, brazos 75%, piernas 60% + icono de headshot en el killfeed.
+- **Cuchillo**: click izq tajo rapido (35), click der punalada fuerte (65) y 100 por la espalda.
+- **Granadas estilo CS**: impulso moderado (long ~22 m, lob corto), bounce 0.5 / friction 0.6 y sonido de rebote por superficie con cooldown de 0.12 s.
+- **Sonidos de disparo arreglados**: pool de 24 `AudioStreamPlayer` (rafagas sin cortes), tiro propio 2D presente y disparos ajenos 3D atenuados, alias del humo, y WAV `footstep`/`beep` que faltaban en el repo.
+- **Spawns sin superposicion**: asignacion unica por ronda, grilla radial con shapecast (>= 2.0 m de actores y sin pared), offset +0.15 m, reset total de fisica y gracia de colision jugador-jugador 0.3 s.
+- **Pantalla de carga con progreso real** (Play Offline / Join / Create / cambio de mapa): overlay estilo Rockstar con barra dorada alimentada por `ResourceLoader.load_threaded_request/get_status`.
+- **Smoke estilo CS:GO**: nube densa multicapa con textura organica, ~16 s con disipacion gradual y overlay gris cuando el jugador entra en la nube.
+- **Flashbang funcional offline y online**: intensidad por distancia/angulo/LOS (paredes y humo ocluyen), pantalla blanca en capa alta con fade 1.5-4.0 s y tinnitus.
+
 ## 14. Simplificaciones conocidas / roadmap
 
 - El dano de clientes al servidor es "confiado" (modelo tipico de shooters cooperativos); para competitivo serio habra validacion server-side de trayectorias.

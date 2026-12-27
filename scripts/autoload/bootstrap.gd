@@ -158,6 +158,39 @@ func _run_autotest() -> void:
         _check(failures, "pantalla_operador", load("res://scripts/ui/main_menu.gd") != null and TranslationServer.translate("OP_DEPLOY") != "OP_DEPLOY")
         _check(failures, "props_mapa_v14", ResourceLoader.exists("res://assets/models/props/real/target.glb") and load("res://scripts/match/map_prop.gd") != null and load("res://scripts/match/range_target.gd") != null)
 
+        # --- sistemas v1.5 (zonas de dano, orientacion armas, recarga real,
+        #     cuchillo fuerte, flash host, smoke, loader de escenas, spawn) ---
+        _check(failures, "zonas_dano_csgo",
+                        absf(Utils.zone_mult(Utils.ZONE_STOMACH) - 1.15) < 0.001
+                        and absf(Utils.zone_mult(Utils.ZONE_ARMS) - 0.75) < 0.001
+                        and absf(Utils.zone_mult(Utils.ZONE_LEGS) - 0.6) < 0.001
+                        and Utils.zone_mult(Utils.ZONE_CHEST) == 1.0)
+        var wp_probe: Node = load("res://scripts/weapons/weapon.gd").new()
+        _check(failures, "cuchillo_secundario", wp_probe.has_method("try_fire_secondary"))
+        _check(failures, "validacion_orientacion", wp_probe.has_method("_validate_orientation") and wp_probe.has_method("_muzzle_local_dir"))
+        _check(failures, "cargador_fisico", wp_probe.has_method("_drop_magazine_prop") and wp_probe.has_method("_set_mag_visible"))
+        wp_probe.free()
+        _check(failures, "loader_escena_progreso", load("res://scripts/ui/scene_loader.gd") != null)
+        _check(failures, "icono_headshot", ResourceLoader.exists("res://assets/ui/icon_headshot.png"))
+        _check(failures, "sonido_tinnitus", SoundPlayer.has_sound("ui/tinnitus"))
+        _check(failures, "sonido_smoke", SoundPlayer.has_sound("smoke"))
+        _check(failures, "textura_humo", ResourceLoader.exists("res://assets/textures/fx/smoke_puff.png"))
+        var smoke_probe: Node = load("res://scripts/weapons/smoke_zone.gd").new()
+        _check(failures, "smoke_volumetrico", smoke_probe.has_method("_build_layer") and smoke_probe.has_method("_grow_curve"))
+        smoke_probe.free()
+        var map_probe: Node = load("res://scripts/match/map_base.gd").new()
+        _check(failures, "spawn_grilla_radial", map_probe.has_method("_resolve_spawn_position") and map_probe.has_method("_spawn_position_clear"))
+        map_probe.free()
+        var gr_probe: Node = load("res://scripts/weapons/grenade.gd").new()
+        _check(failures, "granada_bounce_cooldown", float(gr_probe.BOUNCE_SOUND_COOLDOWN) == 0.12)
+        gr_probe.free()
+        var pl_probe: Node = load("res://scripts/player/player.gd").new()
+        _check(failures, "flash_host_local", pl_probe.has_method("apply_flash_local") and pl_probe.has_method("notify_victim_damage"))
+        pl_probe.free()
+        var hud_probe2: Node = load("res://scripts/ui/hud.gd").new()
+        _check(failures, "hud_overlay_humo", hud_probe2.has_method("_update_smoke_overlay") and hud_probe2.has_method("zoom_stage_hud"))
+        hud_probe2.free()
+
         var err := NetworkManager.start_offline("de_warehouse", "medium", 2)
         _check(failures, "offline_start", err == "")
         await get_tree().create_timer(5.0).timeout
@@ -216,6 +249,55 @@ func _run_autotest() -> void:
                                         int(NetworkManager.players.get(bot_id, {}).get("deaths", 0)) >= 1)
                 else:
                         failures.append("sin_bots_para_test")
+
+                # Dano y flash al jugador local del HOST (antes no llegaban:
+                # el rpc del host a si mismo con call_remote no se entregaba).
+                var local_player: Node = mm.actors.get(NetworkManager.local_id())
+                if local_player != null:
+                        var flash_seen := [false]
+                        var dmg_seen := [false]
+                        var flash_cb := func(i: float) -> void: flash_seen[0] = true
+                        var dmg_cb := func(_a: float, _d: Vector3) -> void: dmg_seen[0] = true
+                        GameEvents.flash_local.connect(flash_cb)
+                        GameEvents.damage_local.connect(dmg_cb)
+                        local_player.apply_flash_local(0.8)
+                        mm.server_apply_damage(NetworkManager.local_id(), 30.0,
+                                        Utils.ZONE_STOMACH, "rifle", NetworkManager.local_id())
+                        await get_tree().create_timer(0.3).timeout
+                        GameEvents.flash_local.disconnect(flash_cb)
+                        GameEvents.damage_local.disconnect(dmg_cb)
+                        _check(failures, "flash_host_local_aplicado", bool(flash_seen[0]))
+                        _check(failures, "damage_host_local_aplicado",
+                                        bool(dmg_seen[0]) and float(local_player.health) < 100.0)
+                        # Cuchillo: punalada fuerte (click derecho) bloquea por cooldown.
+                        local_player.reset_for_round(local_player.global_position, 0.0)
+                        local_player.switch_slot(3)
+                        var knife: Node = local_player.current_weapon
+                        knife.cooldown = 0.0
+                        var heavy_ok: bool = knife.has_method("try_fire_secondary") \
+                                        and knife.try_fire_secondary()
+                        _check(failures, "knife_pesado_dispara", heavy_ok \
+                                        and float(knife.cooldown) > 0.5)
+                        # Recarga realista: el cargador vacio cae como RigidBody3D.
+                        var rifle: Node = local_player.weapon_nodes[1]
+                        local_player.switch_slot(1)
+                        rifle._drop_magazine_prop()
+                        await get_tree().create_timer(0.2).timeout
+                        var mag_found := false
+                        var scene_root := get_tree().current_scene
+                        if scene_root != null:
+                                for c in scene_root.get_children():
+                                        if str(c.name).contains("DroppedMagazine"):
+                                                mag_found = true
+                        _check(failures, "cargador_cae_fisico", mag_found)
+                        # Smoke: zona registrada para el overlay y para ocluir flashes.
+                        var smoke: Node3D = load("res://scripts/weapons/smoke_zone.gd").new()
+                        scene_root.add_child(smoke)
+                        smoke.global_position = local_player.global_position + Vector3(0, 0.5, 0)
+                        await get_tree().create_timer(0.2).timeout
+                        _check(failures, "smoke_registrada", GameEvents.smoke_zones.size() > 0)
+                        smoke.queue_free()
+                        await get_tree().create_timer(0.1).timeout
 
         if failures.is_empty():
                 print("[Bootstrap] AUTOTEST PASS")

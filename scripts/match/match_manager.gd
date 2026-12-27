@@ -248,21 +248,23 @@ func on_peer_gone(peer_id: int) -> void:
 
 ## ------------------------------------------------------------------ dano / kills
 ## Peers (clientes) piden dano al servidor. En el host es llamada directa.
-func request_damage(target: int, zone: String, weapon_id: String, hit_pos: Vector3, attacker: int) -> void:
+## `base_damage` > 0 sobreescribe el dano de la tabla (cuchillo: tajo leve /
+## punalada fuerte / backstab tienen valores propios).
+func request_damage(target: int, zone: String, weapon_id: String, hit_pos: Vector3, attacker: int, base_damage: float = -1.0) -> void:
         if NetworkManager.is_host():
-                server_apply_damage(target, float(WeaponDB.get_stats(weapon_id)["damage"]), zone, weapon_id, attacker)
+                server_apply_damage(target, base_damage if base_damage > 0.0 else float(WeaponDB.get_stats(weapon_id)["damage"]), zone, weapon_id, attacker)
         else:
-                rpc_id(1, "rpc_request_damage", target, zone, weapon_id, hit_pos, attacker)
+                rpc_id(1, "rpc_request_damage", target, zone, weapon_id, hit_pos, attacker, base_damage)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_request_damage(target: int, zone: String, weapon_id: String, hit_pos: Vector3, attacker: int) -> void:
+func rpc_request_damage(target: int, zone: String, weapon_id: String, hit_pos: Vector3, attacker: int, base_damage: float = -1.0) -> void:
         if not NetworkManager.is_host():
                 return
         var a: Node = actors.get(attacker)
         if a == null or not a.alive:
                 return
-        server_apply_damage(target, float(WeaponDB.get_stats(weapon_id)["damage"]), zone, weapon_id, attacker)
+        server_apply_damage(target, base_damage if base_damage > 0.0 else float(WeaponDB.get_stats(weapon_id)["damage"]), zone, weapon_id, attacker)
 
 
 ## Dano autoritativo del servidor (bots, granadas, host, requests validados).
@@ -278,7 +280,12 @@ func server_apply_damage(target: int, amount: float, zone: String, weapon_id: St
         amount = maxf(0.0, minf(amount, max_d)) * Utils.zone_mult(zone)
         var hp := float(victim.health)
         var arm := float(victim.armor)
-        if arm > 0.0:
+        if zone == Utils.ZONE_HEAD:
+                # Headshot: rompe el chaleco pero el dano a vida es completo
+                # (one-shot con rifle/sniper incluso con casco, como en CS).
+                hp -= amount
+                arm = maxf(0.0, arm - amount * 0.25)
+        elif arm > 0.0:
                 hp -= amount * 0.5
                 arm = maxf(0.0, arm - amount * 0.5)
         else:
@@ -293,7 +300,7 @@ func server_apply_damage(target: int, amount: float, zone: String, weapon_id: St
                 if actors.has(attacker):
                         dir = (victim.global_position - actors[attacker].global_position).normalized()
                 if not victim.is_bot:
-                        victim.rpc("rpc_damaged", amount, dir, hp, arm)
+                        victim.notify_victim_damage(amount, dir, hp, arm)
 
 
 func _kill(victim: Node, attacker: int, weapon_id: String, headshot: bool) -> void:
@@ -717,7 +724,11 @@ func server_report_detonation(gid: String, gtype: int, pos: Vector3, thrower: in
                                 var dist_factor := clampf(remap(d, 2.0, 20.0, 1.0, 0.15), 0.0, 1.0)
                                 var intensity := ang_factor * dist_factor
                                 if intensity > 0.05:
-                                        a.rpc("rpc_flash", intensity)
+                                        # Host local: aplicacion directa (su propio rpc no llega).
+                                        if a.is_local:
+                                                a.apply_flash_local(intensity)
+                                        else:
+                                                a.rpc("rpc_flash", intensity)
                 _:
                         pass  # Smoke: los efectos los genera cada peer abajo.
 
