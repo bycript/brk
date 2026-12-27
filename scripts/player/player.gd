@@ -45,6 +45,7 @@ const VM_WROT := Vector3(0, 4, 0)
 ## bajo la camara (el rig trae su propio offset respecto a la camara).
 const VM_WPOS_ARMS := Vector3(0.0, -0.26, 0.02)
 const SLOT_SNIPER := 5
+const SLOT_SHOTGUN := 4
 const BASE_FOV := 90.0
 ## Lanzamiento de granadas: velocidad larga (click izq) y corta/baja (click der).
 const GRENADE_THROW_LONG := Vector3(16.0, 4.0, 0.0)
@@ -59,6 +60,7 @@ var skin_character := "default"
 var skin_rifle := "rifle_default"
 var skin_pistol := "pistol_default"
 var skin_knife := "knife_default"
+var skin_grenade := "grenade_default"
 var skin_backpack := "bp_none"
 var is_bot := false
 var difficulty := Utils.DIFF_MEDIUM
@@ -71,6 +73,7 @@ var armor := 100.0
 var has_c4 := false
 var has_rifle := true
 var has_pistol := true
+var has_shotgun := true
 var grenades := {Utils.GRENADE_HE: 1, Utils.GRENADE_FLASH: 2, Utils.GRENADE_SMOKE: 1}
 var throw_cooldown := 0.0
 
@@ -179,6 +182,7 @@ func setup(info: Dictionary, id: int, local: bool, diff: String = Utils.DIFF_MED
         skin_rifle = str(info.get("skin_rifle", "rifle_default"))
         skin_pistol = str(info.get("skin_pistol", "pistol_default"))
         skin_knife = str(info.get("skin_knife", "knife_default"))
+        skin_grenade = str(info.get("skin_grenade", "grenade_default"))
         skin_backpack = str(info.get("skin_backpack", "bp_none"))
         is_bot = bool(info.get("is_bot", false))
         difficulty = diff
@@ -244,6 +248,8 @@ func _read_input() -> void:
                 switch_slot(2)
         elif Input.is_action_just_pressed("slot3"):
                 switch_slot(3)
+        elif Input.is_action_just_pressed("slot4"):
+                switch_slot(SLOT_SHOTGUN)
         elif Input.is_action_just_pressed("next_weapon"):
                 _cycle_slot(1)
         elif Input.is_action_just_pressed("prev_weapon"):
@@ -580,10 +586,12 @@ func _setup_weapons() -> void:
                 1: preload("res://scenes/weapons/weapon_rifle.tscn"),
                 2: preload("res://scenes/weapons/weapon_pistol.tscn"),
                 3: preload("res://scenes/weapons/weapon_knife.tscn"),
+                SLOT_SHOTGUN: preload("res://scenes/weapons/weapon_shotgun.tscn"),
                 SLOT_SNIPER: preload("res://scenes/weapons/weapon_sniper.tscn"),
         }
-        var skins := {1: skin_rifle, 2: skin_pistol, 3: skin_knife, SLOT_SNIPER: skin_rifle}
-        var ids := {1: "rifle", 2: "pistol", 3: "knife", SLOT_SNIPER: "sniper"}
+        var skins := {1: skin_rifle, 2: skin_pistol, 3: skin_knife,
+                        SLOT_SHOTGUN: skin_rifle, SLOT_SNIPER: skin_rifle}
+        var ids := {1: "rifle", 2: "pistol", 3: "knife", SLOT_SHOTGUN: "shotgun", SLOT_SNIPER: "sniper"}
         for slot in scenes:
                 var w: Node3D = scenes[slot].instantiate()
                 w.weapon_id = ids[slot]
@@ -599,7 +607,7 @@ func _setup_weapons() -> void:
                 weapon_nodes[slot] = w
         # En tercera persona, colgar el arma de la mano derecha del personaje.
         if not is_local and _model_anim != null:
-                for slot in [1, 2, 3, SLOT_SNIPER]:
+                for slot in [1, 2, 3, SLOT_SHOTGUN, SLOT_SNIPER]:
                         var wp: Node3D = weapon_nodes[slot]
                         _model_anim.attach_to_right_hand(wp)
         current_slot = 1
@@ -617,6 +625,8 @@ func switch_slot(slot: int) -> void:
         if slot == 1 and not has_rifle:
                 return
         if slot == 2 and not has_pistol:
+                return
+        if slot == SLOT_SHOTGUN and not has_shotgun:
                 return
         if slot == SLOT_SNIPER and not has_sniper:
                 return
@@ -638,18 +648,23 @@ func _cycle_slot(dir: int) -> void:
         var order: Array = [1]
         if has_sniper:
                 order.append(SLOT_SNIPER)
+        if has_shotgun:
+                order.append(SLOT_SHOTGUN)
         order.append_array([2, 3])
         var idx := order.find(current_slot)
         idx = (idx + dir + order.size()) % order.size() if idx >= 0 else 0
         switch_slot(int(order[idx]))
 
 
-## Disponibilidad de slots (loot). slot 1 = rifle, slot 2 = pistola.
+## Disponibilidad de slots (loot). slot 1 = rifle, slot 2 = pistola,
+## SLOT_SHOTGUN = escopeta (looteable igual que el rifle).
 func set_slot_availability(slot: int, available: bool) -> void:
         if slot == 1:
                 has_rifle = available
         elif slot == 2:
                 has_pistol = available
+        elif slot == SLOT_SHOTGUN:
+                has_shotgun = available
         else:
                 return
         var w: Node3D = weapon_nodes.get(slot)
@@ -678,6 +693,8 @@ func weapon_flags() -> int:
                 f |= 2
         if has_sniper:
                 f |= 4
+        if has_shotgun:
+                f |= 8
         return f
 
 
@@ -761,9 +778,9 @@ func _grenade_id(gtype: int) -> String:
         return "grenade_he"
 
 
-## Viewmodel de granada: rig de brazos + modelo de granada en la mano.
-## Se reconstruye el modelo en cada equip (HE / flash / smoke). Si el rig
-## todavia no esta ready, el modelo se cuelga cuando emita rig_ready.
+## Viewmodel de granada: rig de brazos + modelo realista (TinyStrike) en la
+## mano. Se reconstruye el modelo en cada equip (HE / flash / smoke). Si el
+## rig todavia no esta ready, el modelo se cuelga cuando emita rig_ready.
 func _build_grenade_vm() -> void:
         if _grenade_vm == null:
                 _grenade_vm = ViewModelArms.new()
@@ -792,30 +809,18 @@ func _attach_grenade_model() -> void:
                 slot.add_child(holder)
         for c in holder.get_children():
                 c.queue_free()
-        var suffix := "he"
+        var suffix := "hegrenade"
         if grenade_equipped == Utils.GRENADE_FLASH:
-                suffix = "flash"
+                suffix = "flashbang"
         elif grenade_equipped == Utils.GRENADE_SMOKE:
-                suffix = "smoke"
-        var model_path := "res://assets/models/weapons/grenade_%s.glb" % suffix
+                suffix = "smokegrenade"
+        var model_path := "res://assets/models/weapons/vm_%s.glb" % suffix
         if ResourceLoader.exists(model_path):
                 var inst: Node3D = load(model_path).instantiate()
-                inst.scale = Vector3.ONE * 1.2
+                inst.scale = Vector3.ONE * 0.9
                 holder.add_child(inst)
                 inst.position = Vector3(0, 0.10, 0.10)
-                # Mismo color por tipo que la granada fisica (grenade.gd).
-                var mat := StandardMaterial3D.new()
-                match grenade_equipped:
-                        Utils.GRENADE_HE:
-                                mat.albedo_color = Color(0.55, 0.16, 0.12)
-                        Utils.GRENADE_FLASH:
-                                mat.albedo_color = Color(0.75, 0.75, 0.78)
-                        _:
-                                mat.albedo_color = Color(0.25, 0.38, 0.22)
-                mat.roughness = 0.6
-                mat.metallic = 0.25
-                for mi in _find_meshes_rec(inst):
-                        (mi as MeshInstance3D).material_override = mat
+                Skins.tint_grenade_meshes(inst, skin_grenade)
 
 
 func add_grenades(counts: Dictionary) -> Dictionary:
@@ -1216,7 +1221,10 @@ func rpc_state(pos: Vector3, yaw: float, pitch: float, crouched: bool, slot: int
         if int(weapon_flags()) != wflags:
                 set_slot_availability(1, (wflags & 1) != 0)
                 set_slot_availability(2, (wflags & 2) != 0)
-        if current_slot != slot and ((slot == 1 and has_rifle) or (slot == 2 and has_pistol) or slot == 3 or (slot == SLOT_SNIPER and has_sniper)):
+                set_slot_availability(SLOT_SHOTGUN, (wflags & 8) != 0)
+        if current_slot != slot and ((slot == 1 and has_rifle) or (slot == 2 and has_pistol)
+                        or slot == 3 or (slot == SLOT_SHOTGUN and has_shotgun)
+                        or (slot == SLOT_SNIPER and has_sniper)):
                 switch_slot(slot)
         if alive != a:
                 _set_alive_state(a)
@@ -1305,6 +1313,7 @@ func reset_for_round(pos: Vector3, yaw: float) -> void:
         in_fire = false
         in_use = false
         has_sniper = true
+        has_shotgun = true
         grenade_equipped = 0
         zoom_stage = 0
         _sway_look = Vector2.ZERO
@@ -1323,6 +1332,7 @@ func reset_for_round(pos: Vector3, yaw: float) -> void:
                 weapon_nodes[slot].reset_ammo()
         set_slot_availability(1, true)
         set_slot_availability(2, true)
+        set_slot_availability(SLOT_SHOTGUN, true)
         if _grenade_vm != null:
                 _grenade_vm.visible = false
         _unstuck_check()

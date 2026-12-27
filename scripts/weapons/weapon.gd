@@ -3,14 +3,17 @@
 ## (peers remotos y bots, colgada del hueso de la mano). El dano lo calcula
 ## el peer con autoridad y lo pide al servidor via MatchManager.
 ##
-## Realismo v1.3 (estilo CS:GO):
-##  - Modelos de armas realistas (GLB CC0: Quaternius Ultimate Guns / Kenney
-##    Weapon Pack) con materiales PBR (gunmetal metalico, polimero, madera).
+## Realismo v1.4 (estilo CS:GO):
+##  - Modelos de armas realistas (GLB MIT del juego Magdump: AK-47, M4A1,
+##    P226, M1911, M24, AWM y escopeta, con texturas PBR incluidas en el GLB).
+##    El cuchillo y las granadas de mano usan los viewmodels realistas de
+##    TinyStrike (ISC). Los acabados alternativos usan los modelos del addon
+##    MIT de Jeh3no (pistola/rifle/escopeta/sniper).
 ##  - Viewmodel con brazos y guantes tacticos (rig fps_arms.glb MIT): el arma
 ##    se cuelga del hueso DEF-hand.R y sigue la mano en Fire/ReloadMag.
-##  - Sonidos: grabaciones reales CC0 por arma (variantes + pitch aleatorio),
-##    recarga mecanica por etapas (cargador fuera, cargador dentro, cerrojo),
-##    dry fire, desenfunde, tajo/punalada de cuchillo y casquillo expulsado.
+##  - Sonidos: grabaciones reales CC0 (buddingmonkey FreeFirearmsSFXLibrary +
+##    Magdump) por arma (variantes + pitch aleatorio), recarga mecanica por
+##    etapas con foley real por tipo de arma (cargador, cerrojo, bomba).
 ##  - FX de viewmodel: fogonazo (sprite + luz) y casquillo con fisica visual.
 extends Node3D
 
@@ -21,17 +24,41 @@ const SkinsLib := preload("res://scripts/gameplay/skins.gd")
 
 ## Tuning del modelo GLB por arma: escalar a tamano de juego, corregir
 ## orientacion y pose de agarre en la mano derecha del rig de brazos.
-## Los Quaternius apuntan +X (yaw +90 alinea el cano a -Z); el sniper Kenney ya
-## apunta -Z. hand_pos/hand_rot: offset del arma respecto al ancla del hueso.
+## Los modelos Magdump (MIT) ya apuntan a -Z (nodo MuzzleDeviceTip en -Z) y
+## traen texturas PBR embebidas. hand_pos/hand_rot: offset del arma respecto
+## al ancla del hueso. "path_skin" reemplaza el modelo cuando el jugador
+## equipa el skin alternativo (modelos del addon MIT de Jeh3no).
 const MODEL_TUNE := {
-        "rifle": {"path": "res://assets/models/weapons/weapon_rifle_new.glb", "scale": 0.14, "yaw": 90.0, "pitch": 0.0,
+        "rifle": {"path": "res://assets/models/weapons/wp/wp_ak47.glb", "scale": 1.0, "yaw": 0.0, "pitch": 0.0,
+                "path_skin": {"rifle_arctic": "res://assets/models/weapons/jeh3no/assault_rifle.glb",
+                                "rifle_gold": "res://assets/models/weapons/wp/wp_m4a1.glb"},
                 "hand_pos": Vector3(0.026, -0.085, 0.031), "hand_rot": Vector3(90, 0, 0)},
-        "sniper": {"path": "res://assets/models/weapons/weapon_sniper_new.glb", "scale": 1.2, "yaw": 180.0, "pitch": 0.0,
+        "sniper": {"path": "res://assets/models/weapons/wp/wp_m24.glb", "scale": 1.0, "yaw": 0.0, "pitch": 0.0,
+                "path_skin": {"rifle_gold": "res://assets/models/weapons/wp/wp_awm.glb"},
                 "hand_pos": Vector3(0.02, -0.08, 0.03), "hand_rot": Vector3(90, 0, 0)},
-        "pistol": {"path": "res://assets/models/weapons/weapon_pistol_new.glb", "scale": 0.15, "yaw": 90.0, "pitch": 0.0,
+        "shotgun": {"path": "res://assets/models/weapons/wp/wp_shotgun.glb", "scale": 1.0, "yaw": 0.0, "pitch": 0.0,
+                "path_skin": {"rifle_arctic": "res://assets/models/weapons/jeh3no/shotgun.glb"},
+                "hand_pos": Vector3(0.026, -0.08, 0.03), "hand_rot": Vector3(90, 0, 0)},
+        "pistol": {"path": "res://assets/models/weapons/wp/wp_p226.glb", "scale": 1.0, "yaw": 0.0, "pitch": 0.0,
+                "path_skin": {"pistol_carbon": "res://assets/models/weapons/jeh3no/pistol.glb",
+                                "rifle_gold": "res://assets/models/weapons/wp/wp_m1911.glb"},
                 "hand_pos": Vector3(0.026, -0.05, 0.03), "hand_rot": Vector3(0, 0, 0)},
-        "knife": {"path": "res://assets/models/weapons/weapon_knife.glb", "scale": 1.0, "yaw": 0.0, "pitch": -90.0,
+        "knife": {"path": "res://assets/models/weapons/vm_knife.glb", "scale": 1.0, "yaw": 0.0, "pitch": 0.0,
                 "hand_pos": Vector3(0.03, -0.075, 0.0), "hand_rot": Vector3(90, 180, 0)},
+}
+
+## Foley mecanico REAL (grabaciones CC0) por tipo de arma. Claves del
+## SoundPlayer: cargador fuera / cargador dentro / cerrojo final / dry fire.
+const MECH_SOUNDS := {
+        "rifle": {"mag_out": "foley/ak_magout", "mag_in": "foley/ak_magin",
+                "bolt": "foley/ak_rack", "dry": "real/ak47_dryfire"},
+        "sniper": {"mag_out": "foley/rifle_magout", "mag_in": "foley/rifle_magin",
+                "bolt": "foley/bolt_fwd", "dry": "real/mosin_dryfire"},
+        "shotgun": {"mag_out": "foley/shotgun_shell", "mag_in": "foley/shotgun_shell",
+                "bolt": "foley/shotgun_pump", "dry": "real/mossberg_dryfire"},
+        "pistol": {"mag_out": "foley/pistol_magout", "mag_in": "foley/pistol_magin",
+                "bolt": "foley/pistol_slide", "dry": "foley/pistol_dry"},
+        "knife": {"mag_out": "", "mag_in": "", "bolt": "", "dry": ""},
 }
 
 var stats := {}
@@ -43,6 +70,7 @@ var reloading := false
 var reload_left := 0.0
 var spread := 0.0
 var has_arms := false
+var _skin_id := ""
 var _model_root: Node3D = null
 var _arms: ViewModelArms = null
 var _base_transform := Transform3D.IDENTITY
@@ -55,6 +83,7 @@ var _flash_sprite: MeshInstance3D = null
 
 func setup(player: Node, skin_id: String) -> void:
         owner_player = player
+        _skin_id = skin_id
         stats = WeaponDB.get_stats(weapon_id)
         mag = int(stats["mag"])
         reserve = int(stats["reserve"])
@@ -71,9 +100,16 @@ func setup(player: Node, skin_id: String) -> void:
 
 
 func _build_visual() -> void:
-        # Oculta las primitivas del .tscn si hay modelo GLB disponible.
+        # Oculta los anclas del .tscn si hay modelo GLB disponible.
         var tune: Dictionary = MODEL_TUNE.get(weapon_id, {})
         var path := str(tune.get("path", ""))
+        # Skin con modelo alternativo (Jeh3no): si el jugador equipa un skin
+        # con GLB propio, ese modelo reemplaza al base.
+        if owner_player != null and tune.has("path_skin"):
+                var skin_map: Dictionary = tune["path_skin"]
+                var key := _weapon_skin_key()
+                if key != "" and skin_map.has(key) and ResourceLoader.exists(str(skin_map[key])):
+                        path = str(skin_map[key])
         if path != "" and ResourceLoader.exists(path):
                 for c in get_children():
                         if c is MeshInstance3D:
@@ -94,6 +130,13 @@ func _build_visual() -> void:
                         _model_root.scale = Vector3.ONE * 0.62
                         _apply_realistic_materials()
                         _build_muzzle_fx()
+
+
+## Clave del skin de ESTA arma (rifle_* / pistol_* / knife_*).
+func _weapon_skin_key() -> String:
+        if _skin_id == "" or _skin_id.ends_with("_default"):
+                return ""
+        return _skin_id
 
 
 ## Materiales PBR realistas: recorre las mallas del modelo y reparte
@@ -125,6 +168,11 @@ func _merged_aabb(root: Node3D) -> AABB:
 
 func _apply_realistic_materials() -> void:
         if _model_root == null:
+                return
+        # Los modelos Magdump/Jeh3no ya traen materiales PBR realistas en el
+        # GLB: no se repintan (solo se tine con el skin si no es default).
+        var tune: Dictionary = MODEL_TUNE.get(weapon_id, {})
+        if _weapon_skin_key() == "" and not str(tune.get("path", "")).contains("weapon_"):
                 return
         var meshes := _find_meshes(_model_root)
         var wood := weapon_id == "rifle"
@@ -318,25 +366,21 @@ func _play_muzzle_fx() -> void:
         tw.parallel().tween_callback(func() -> void: _flash_sprite.visible = false).set_delay(0.05)
 
 
-## Casquillo expulsado: mesh visual con trayectoria parabolica falsa
-## (tween), ligero y sin coste de fisica. Solo el jugador local.
+## Casquillo expulsado: modelo GLB real de lata de laton (shell.glb) con
+## trayectoria parabolica falsa (tween), ligero y sin coste de fisica.
+## Solo el jugador local.
 func _eject_shell() -> void:
         if weapon_id == "knife" or owner_player == null:
                 return
         var scene := get_tree().current_scene
         if scene == null:
                 return
-        var shell := MeshInstance3D.new()
-        var cyl := CylinderMesh.new()
-        cyl.top_radius = 0.008
-        cyl.bottom_radius = 0.008
-        cyl.height = 0.032
-        shell.mesh = cyl
-        var m := StandardMaterial3D.new()
-        m.albedo_color = Color(0.85, 0.62, 0.22)
-        m.metallic = 0.9
-        m.roughness = 0.3
-        shell.material_override = m
+        var shell: Node3D
+        var packed: PackedScene = load("res://assets/models/weapons/shell.glb")
+        if packed != null:
+                shell = packed.instantiate()
+        else:
+                shell = MeshInstance3D.new()
         scene.add_child(shell)
         var start := global_position + global_transform.basis.x * 0.12
         shell.global_position = start
@@ -383,7 +427,7 @@ func try_fire() -> bool:
                 return true
         if mag <= 0:
                 if owner_player.is_local:
-                        SoundPlayer.play_ui("dry_fire", -6.0, randf_range(0.95, 1.05))
+                        SoundPlayer.play_ui(_mech("dry"), -6.0, randf_range(0.95, 1.05))
                 try_reload()
                 return false
         mag -= 1
@@ -394,9 +438,14 @@ func try_fire() -> bool:
                 SoundPlayer.play_shot(weapon_id, null, -4.0)
         if owner_player._is_authority():
                 var origin: Vector3 = owner_player.get_eye_pos()
-                var dir: Vector3 = _apply_spread(owner_player.aim_dir())
-                _spawn_bullet(origin, dir, false)
-                owner_player.rpc("rpc_fire_fx", origin, dir, weapon_id)
+                var base_dir: Vector3 = owner_player.aim_dir()
+                # Escopeta: postas multiples con dispersion por postas.
+                var pellets := maxi(1, int(stats.get("pellets", 1)))
+                for p in pellets:
+                        var dir: Vector3 = base_dir if pellets == 1 \
+                                        else _apply_spread(base_dir, 2.2)
+                        _spawn_bullet(origin, dir, false)
+                owner_player.rpc("rpc_fire_fx", origin, base_dir, weapon_id)
         if owner_player.has_method("play_character_action"):
                 owner_player.play_character_action("shoot")
         if owner_player.is_local:
@@ -452,22 +501,28 @@ func set_viewmodel_shadows(off: bool) -> void:
 
 
 ## ------------------------------------------------------------------ interna
+## Clave de sonido mecanico REAL del arma (MECH_SOUNDS).
+func _mech(kind: String) -> String:
+        var mech: Dictionary = MECH_SOUNDS.get(weapon_id, {})
+        return str(mech.get(kind, ""))
+
+
 ## Recarga: con brazos FPS la animacion ReloadMag del rig lleva el peso (el
 ## arma sigue la mano por el BoneAttachment). Sin brazos (3P/fallback) se
-## anima el viewmodel con tweens como antes. Sonido mecanico por etapas en
-## ambos casos: cargador fuera -> cargador dentro -> cerrojo.
+## anima el viewmodel con tweens como antes. Sonido mecanico real por etapas:
+## cargador fuera -> cargador dentro -> cerrojo/bomba.
 func _start_reload_anim() -> void:
         var t := maxf(float(stats["reload_time"]), 0.6)
         if owner_player != null and owner_player.is_local:
-                SoundPlayer.play_ui("mag_out", -6.0, randf_range(0.95, 1.05))
+                SoundPlayer.play_ui(_mech("mag_out"), -6.0, randf_range(0.95, 1.05))
                 var t_out := get_tree().create_timer(t * 0.55)
                 t_out.timeout.connect(func() -> void:
                         if reloading:
-                                SoundPlayer.play_ui("mag_in", -5.0, randf_range(0.95, 1.05)))
+                                SoundPlayer.play_ui(_mech("mag_in"), -5.0, randf_range(0.95, 1.05)))
                 var t_bolt := get_tree().create_timer(t * 0.82)
                 t_bolt.timeout.connect(func() -> void:
                         if reloading:
-                                SoundPlayer.play_ui("bolt_release", -7.0, randf_range(0.95, 1.05)))
+                                SoundPlayer.play_ui(_mech("bolt"), -7.0, randf_range(0.95, 1.05)))
         if owner_player != null and owner_player.is_local:
                 notify_local_reload()
         if owner_player != null and owner_player.has_method("play_character_action"):
@@ -507,7 +562,7 @@ func _finish_reload() -> void:
                 mag_node.position = _base_mag_pos
         if owner_player != null and owner_player.is_local:
                 GameEvents.local_weapon_changed.emit(weapon_id, mag, reserve)
-                SoundPlayer.play_ui("bolt_pull", -10.0)
+                SoundPlayer.play_ui(_mech("bolt"), -10.0)
 
 
 func _effective_spread() -> float:
@@ -522,8 +577,8 @@ func _effective_spread() -> float:
         return s
 
 
-func _apply_spread(dir: Vector3) -> Vector3:
-        var deg := _effective_spread()
+func _apply_spread(dir: Vector3, extra_deg: float = 0.0) -> Vector3:
+        var deg := _effective_spread() + extra_deg
         if deg <= 0.01:
                 return dir.normalized()
         var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT

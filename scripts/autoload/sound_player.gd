@@ -1,6 +1,14 @@
 ## SoundPlayer (autoload): sonidos internos del juego + carga de MP3 externos
 ## con validacion ESTRICTA de duracion (max 10.0 segundos).
 ##
+## Los sonidos internos se indexan RECURSIVAMENTE desde res://assets/audio/
+## por nombre de archivo (sin extension), asi los sets por carpeta
+## (guns/ foley/ impacts/ steps/ explosion/ ui/ real/) estan disponibles con
+## claves tipo "foley/ak_magin". Grabaciones reales CC0:
+##  - real/   -> buddingmonkey FreeFirearmsSFXLibrary (CC0, recortadas)
+##  - guns/   -> Magdump (MIT) variantes near/world/distant por arma
+##  - foley/  -> Magdump (MIT) mecanica real (cargadores, cerrojos, bomba)
+##  - impacts/, steps/, explosion/, ui/ -> Magdump (MIT)
 ## Audios externos: colocar archivos .mp3 en la carpeta de datos del juego:
 ##   user://sounds/  (ver README para la ruta por sistema operativo).
 ## Si un archivo supera 10.0 s se rechaza con aviso claro en pantalla/log.
@@ -11,49 +19,120 @@ signal external_sounds_changed
 const INTERNAL_DIR := "res://assets/audio/"
 const EXTERNAL_DIR := "user://sounds/"
 const MAX_EXTERNAL_SECONDS := 10.0
-
-const INTERNAL_SOUNDS := [
-        "shot_rifle", "shot_pistol", "shot_sniper", "knife", "reload", "explosion",
-        "beep", "beep_fast", "flash", "hit", "hurt", "footstep", "ui_click",
-        "bounce", "planted", "defused", "denied", "throw",
-        "jump", "land", "weapon_change",
-        # Realismo v1.3: variantes de disparo con grabaciones reales CC0 + foley mecanico.
-        "shot_rifle_1", "shot_rifle_2", "shot_rifle_3", "shot_rifle_ar",
-        "shot_pistol_1", "shot_pistol_2", "shot_sniper_1", "shot_sniper_2",
-        "mag_out", "mag_in", "bolt_pull", "bolt_release", "dry_fire",
-        "pin_pull", "knife_swipe", "knife_stab", "draw",
-        "bounce_metal", "bounce_concrete", "bounce_dirt",
-        "step_concrete_1", "step_concrete_2", "step_metal_1", "step_metal_2",
-        "shell_drop",
-]
-## Disparos por arma para variacion aleatoria (pitch + sonido por tiro).
-const SHOT_VARIANTS := {
-        "rifle": ["shot_rifle_1", "shot_rifle_2", "shot_rifle_3"],
-        "sniper": ["shot_sniper_1", "shot_sniper_2"],
-        "pistol": ["shot_pistol_1", "shot_pistol_2"],
-}
-const STEP_VARIANTS := ["step_concrete_1", "step_concrete_2", "step_metal_1", "step_metal_2"]
 ## Extensiones soportadas por sonido interno (orden de preferencia).
-const SOUND_EXTS := [".wav", ".ogg"]
+const SOUND_EXTS := [".wav", ".ogg", ".mp3"]
+
+## Disparos reales por arma. "local": grabacion cercana CC0 (el propio tiro
+## del jugador); "world": variante de mundo de Magdump para disparos ajenos
+## (posicional 3D con atenuacion).
+const SHOT_SETS := {
+        "rifle": {
+                "local": ["real/ak47_near", "real/ak47_mid", "real/ar15_near"],
+                "world": ["guns/ak74_world", "guns/m4a1_world"],
+        },
+        "sniper": {
+                "local": ["real/mosin_near", "real/mosin_mid"],
+                "world": ["guns/m24_world", "guns/awm_world"],
+        },
+        "shotgun": {
+                "local": ["real/mossberg_near"],
+                "world": ["guns/shotgun_world"],
+        },
+        "pistol": {
+                "local": ["real/1911_near", "real/1911_mid", "real/ppq_near"],
+                "world": ["guns/p226_world", "guns/m1911_world"],
+        },
+}
+## Pasos reales por superficie (Magdump). El peso recae en concreto.
+const STEP_VARIANTS := [
+        "steps/footstep_concrete_000", "steps/footstep_concrete_001",
+        "steps/footstep_concrete_002", "steps/footstep_concrete_003",
+        "steps/footstep_concrete_004", "steps/footstep_concrete_004",
+        "steps/footstep_wood_000", "steps/footstep_wood_001",
+        "steps/footstep_grass_000",
+]
 
 var streams := {}
 var external_streams := {}
+## Mapa clave -> ruta (sin cargar el stream). Se llena en _ready con un
+## recorrido de directorios barato; cada stream se carga LAZY al primer uso
+## (arranque rapido y sin bloqueos en headless).
+var _paths := {}
+
+## Compatibilidad: claves antiguas de sonidos sintetizados -> grabaciones
+## reales CC0 (Magdump / buddingmonkey). Se consultan cuando la clave directa
+## no existe, asi cualquier call-site viejo suena con foley real.
+const ALIASES := {
+        "mag_in": "foley/ak_magin", "mag_out": "foley/ak_magout",
+        "bolt_pull": "foley/bolt_back", "bolt_release": "foley/ak_rack",
+        "dry_fire": "real/ak47_dryfire", "reload": "foley/rifle_magin",
+        "draw": "foley/switch", "throw": "foley/switch",
+        "pin_pull": "impacts/impact_metal_light_000",
+        "shell_drop": "impacts/impact_metal_light_001",
+        "bounce": "impacts/impact_generic_light_000",
+        "bounce_metal": "impacts/impact_metal_light_002",
+        "bounce_concrete": "impacts/impact_generic_light_001",
+        "bounce_dirt": "impacts/impact_generic_light_002",
+        "step_concrete_1": "steps/footstep_concrete_000",
+        "step_concrete_2": "steps/footstep_concrete_001",
+        "step_metal_1": "steps/footstep_concrete_002",
+        "step_metal_2": "steps/footstep_concrete_003",
+        "footstep": "steps/footstep_concrete_002",
+        "shot_rifle": "real/ak47_near", "shot_rifle_ar": "real/ar15_near",
+        "shot_rifle_1": "real/ak47_near", "shot_rifle_2": "real/ak47_mid",
+        "shot_rifle_3": "real/ar15_near",
+        "shot_pistol": "real/1911_near", "shot_pistol_1": "real/1911_near",
+        "shot_pistol_2": "real/ppq_near",
+        "shot_sniper": "real/mosin_near", "shot_sniper_1": "real/mosin_near",
+        "shot_sniper_2": "real/mosin_mid",
+        "explosion": "explosion/explosionCrunch_000",
+        "explosion_low": "explosion/lowFrequency_explosion_000",
+        "flash": "explosion/explosionCrunch_002",
+        "hit": "ui/tick_001", "hurt": "impacts/impact_punch_medium_000",
+        "beep": "ui/tick_001", "beep_fast": "ui/tick_002",
+        "planted": "ui/confirmation_001", "defused": "ui/confirmation_003",
+        "denied": "ui/select_002", "ui_click": "ui/click_001",
+        "knife_swipe": "foley/switch", "knife_stab": "impacts/impact_punch_heavy_000",
+}
 
 
 func _ready() -> void:
-        for n in INTERNAL_SOUNDS:
-                for ext in SOUND_EXTS:
-                        var path: String = INTERNAL_DIR + str(n) + ext
-                        if ResourceLoader.exists(path):
-                                var s: AudioStream = load(path)
-                                if s != null:
-                                        streams[str(n)] = s
-                                        break
+        _index_internal()
         _index_external()
 
 
+## Indexa TODO assets/audio recursivamente (solo rutas, sin cargar streams).
+## La clave es la ruta relativa sin extension ("foley/ak_magin",
+## "explosion/explosionCrunch_000", ...). Los archivos en la raiz ademas
+## responden a su nombre simple ("knife", "ui_click", ...) por compatibilidad.
+func _index_internal() -> void:
+        _paths.clear()
+        _scan_audio_dir(INTERNAL_DIR, "")
+
+
+func _scan_audio_dir(dir_path: String, prefix: String) -> void:
+        var dir := DirAccess.open(dir_path)
+        if dir == null:
+                return
+        dir.list_dir_begin()
+        var f := dir.get_next()
+        var guard := 0
+        while f != "" and guard < 5000:
+                guard += 1
+                if dir.current_is_dir():
+                        _scan_audio_dir(dir_path + f + "/", prefix + f + "/")
+                else:
+                        var ext := f.get_extension().to_lower()
+                        if SOUND_EXTS.has("." + ext):
+                                var key := prefix + f.get_basename()
+                                if not _paths.has(key):
+                                        _paths[key] = dir_path + f
+                f = dir.get_next()
+        dir.list_dir_end()
+
+
 func has_sound(sound: String) -> bool:
-        return streams.has(sound) or external_streams.has(sound)
+        return streams.has(sound) or _paths.has(sound) or external_streams.has(sound)
 
 
 ## Reproduce un sonido no posicional (UI, avisos locales). Ruta Master.
@@ -71,10 +150,15 @@ func play_ui(sound: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
         p.finished.connect(p.queue_free)
 
 
-## Disparo realista: variante aleatoria del arma + leve variacion de pitch
-## por tiro (0.94 a 1.06) para que ningun disparo suene igual.
+## Disparo realista: el tiro LOCAL del jugador usa grabaciones cercanas CC0;
+## los disparos ajenos (posicional) usan la variante "world" de Magdump con
+## atenuacion. Pitch aleatorio 0.94-1.06: ningun disparo suena igual.
 func play_shot(weapon_id: String, pos = null, volume_db: float = 0.0) -> void:
-        var variants: Array = SHOT_VARIANTS.get(weapon_id, ["shot_" + weapon_id])
+        var gunset: Dictionary = SHOT_SETS.get(weapon_id, {})
+        var kind := "world" if pos != null else "local"
+        var variants: Array = gunset.get(kind, gunset.get("local", ["shot_" + weapon_id]))
+        if variants.is_empty():
+                variants = ["shot_" + weapon_id]
         var sound := str(variants[randi() % variants.size()])
         var pitch := randf_range(0.94, 1.06)
         if pos == null:
@@ -105,8 +189,21 @@ func play_at_3d(sound: String, pos: Vector3, volume_db: float = 0.0, max_distanc
 
 
 func _get_stream(sound: String) -> AudioStream:
+        if not streams.has(sound) and _paths.has(sound):
+                var s: AudioStream = load(str(_paths[sound]))
+                if s != null:
+                        streams[sound] = s
         if streams.has(sound):
                 return streams[sound]
+        # Alias de compatibilidad: clave vieja -> grabacion real.
+        if ALIASES.has(sound):
+                var target := str(ALIASES[sound])
+                if not streams.has(target) and _paths.has(target):
+                        var s2: AudioStream = load(str(_paths[target]))
+                        if s2 != null:
+                                streams[target] = s2
+                if streams.has(target):
+                        return streams[target]
         if external_streams.has(sound):
                 return external_streams[sound]
         return null

@@ -39,8 +39,28 @@ var _orbit_cam: Camera3D = null
 var _orbit := 0.0
 var _hover_tweens := {}
 
+## ---------------------------------------------------- seleccion de operador
+## Pantalla previa a la partida (Play Offline / Join / Create): el jugador
+## elige bando (CT/T) y operador con visor 3D en tiempo real (SubViewport
+## con mundo propio) y despliega con DEPLOY. El operador elegido viaja por
+## red como character_id (string corto, sin modelos).
+var _pending_action := ""          # offline | join_code | join_direct | create
+var _pending_cfg := {}
+var _op_team := Utils.TEAM_CT
+var _op_selected := ""
+var _op_vp: SubViewport = null
+var _op_cam: Camera3D = null
+var _op_model_root: Node3D = null
+var _op_rotation := 0.0
+var _op_grid: GridContainer = null
+var _op_info_label: Label = null
+
 
 func _ready() -> void:
+        # Tema compartido Rockstar (paleta global del proyecto).
+        var theme_res: Theme = load("res://assets/ui/rockstar_theme.tres")
+        if theme_res != null:
+                theme = theme_res
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
         _load_font()
         _build_layout()
@@ -457,6 +477,7 @@ func _show_page(page: String) -> void:
         var titles := {
                 "offline": "OFFLINE_TITLE", "join": "JOIN_TITLE", "create": "CREATE_TITLE",
                 "locker": "LOCKER_TITLE", "settings": "SET_TITLE", "crosshair": "CROSS_TITLE",
+                "operator": "OP_SELECT_TITLE",
         }
         _page_title.text = TranslationServer.translate(str(titles.get(page, "")))
         var inner: Control = null
@@ -473,13 +494,16 @@ func _show_page(page: String) -> void:
                         inner = _page_settings()
                 "crosshair":
                         inner = _page_crosshair()
+                "operator":
+                        inner = _page_operator()
         if inner != null:
                 _page_root.add_child(inner)
-                var scroll := ScrollContainer.new()
-                scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-                scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-                scroll.add_child(inner)
-                _page_root.add_child(scroll)
+                if page != "operator":
+                        var scroll := ScrollContainer.new()
+                        scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+                        scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+                        scroll.add_child(inner)
+                        _page_root.add_child(scroll)
 
 
 func _page_title_label(text_key: String) -> Label:
@@ -540,9 +564,12 @@ func _page_offline() -> Control:
         start.text = TranslationServer.translate("OFFLINE_START")
         _style_field_button(start)
         start.pressed.connect(func() -> void:
-                var err := NetworkManager.start_offline(MapRegistry.map_ids()[map_ob.selected], Utils.DIFFICULTIES[diff_ob.selected], int(bots.value))
-                if err != "":
-                        GameEvents.emit_toast(TranslationServer.translate(err), true)
+                # Pantalla previa de seleccion de operador antes de aparecer.
+                _open_operator("offline", {
+                        "map": MapRegistry.map_ids()[map_ob.selected],
+                        "difficulty": Utils.DIFFICULTIES[diff_ob.selected],
+                        "bots": int(bots.value),
+                }))
         )
         vbox.add_child(start)
         return vbox
@@ -576,17 +603,6 @@ func _page_join() -> Control:
         pw.placeholder_text = "-"
         vbox.add_child(_field_row("COMMON_PASSWORD", pw))
 
-        var char_ids: Array = Skins.character_ids()
-        var char_ob := OptionButton.new()
-        for cid in char_ids:
-                char_ob.add_item(TranslationServer.translate("CHAR_" + str(cid).to_upper()))
-        char_ob.select(char_ids.find(SettingsManager.character_id) if char_ids.has(SettingsManager.character_id) else 0)
-        char_ob.item_selected.connect(func(idx: int) -> void:
-                SettingsManager.character_id = str(char_ids[idx])
-                SettingsManager.save_settings()
-        )
-        vbox.add_child(_field_row("LOCKER_TAB_CHARACTERS", char_ob))
-
         var hint := Label.new()
         hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         hint.add_theme_font_size_override("font_size", 12)
@@ -594,19 +610,19 @@ func _page_join() -> Control:
         hint.text = TranslationServer.translate("JOIN_HINT")
         vbox.add_child(hint)
 
+        var char_note := Label.new()
+        char_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        char_note.add_theme_font_size_override("font_size", 12)
+        char_note.add_theme_color_override("font_color", TEXT_DIM)
+        char_note.text = TranslationServer.translate("OP_JOIN_NOTE")
+        vbox.add_child(char_note)
+
         var connect_btn := Button.new()
         connect_btn.text = TranslationServer.translate("COMMON_CONNECT")
         _style_field_button(connect_btn)
         connect_btn.pressed.connect(func() -> void:
-                connect_btn.disabled = true
-                _status_label.text = TranslationServer.translate("JOIN_STATUS_CONNECTING")
-                SettingsManager.character_id = str(char_ids[char_ob.selected]) if char_ob.selected < char_ids.size() else "male"
-                SettingsManager.save_settings()
-                var res := await NetworkManager.join_code(code.text, pw.text)
-                connect_btn.disabled = false
-                if not bool(res.get("ok", false)):
-                        var err_key := str(res.get("error", "JOIN_ERR_RESOLVE"))
-                        _status_label.text = TranslationServer.translate(err_key)
+                # La seleccion de operador ocurre en la pantalla previa (DEPLOY).
+                _open_operator("join_code", {"code": code.text, "password": pw.text})
         )
         vbox.add_child(connect_btn)
 
@@ -614,9 +630,10 @@ func _page_join() -> Control:
         direct_btn.text = TranslationServer.translate("JOIN_DIRECT_BTN")
         _style_field_button(direct_btn)
         direct_btn.pressed.connect(func() -> void:
-                var err := NetworkManager.join_direct(ip.text.strip_edges(), int(port.value), pw.text)
-                if err != "":
-                        GameEvents.emit_toast(TranslationServer.translate(err), true)
+                _open_operator("join_direct", {
+                        "ip": ip.text.strip_edges(), "port": int(port.value),
+                        "password": pw.text,
+                })
         )
         vbox.add_child(direct_btn)
         return vbox
@@ -673,7 +690,7 @@ func _page_create() -> Control:
         _style_field_button(start)
         start.pressed.connect(func() -> void:
                 var sel := maxi(mode_ob.selected, 0)
-                var cfg := {
+                _open_operator("create", {
                         "name": name_edit.text,
                         "map": MapRegistry.map_ids()[map_ob.selected],
                         "mode": mode_ids[sel] if sel < mode_ids.size() else Utils.MODE_BOMB,
@@ -684,13 +701,247 @@ func _page_create() -> Control:
                         "port": int(port.value),
                         "offline": false,
                         "dedicated": false,
-                }
-                var err := NetworkManager.create_server(cfg)
-                if err != "":
-                        GameEvents.emit_toast(TranslationServer.translate(err), true)
+                }))
         )
         vbox.add_child(start)
         return vbox
+
+
+## ------------------------------------------------- Seleccion de operador
+## Abre la pantalla previa de operador con la accion pendiente. El DEPLOY
+## ejecuta la accion (offline / join / create) con el operador elegido.
+func _open_operator(action: String, cfg: Dictionary) -> void:
+        _pending_action = action
+        _pending_cfg = cfg
+        _op_selected = SettingsManager.character_id
+        if not Skins.OPERATORS.has(_op_selected):
+                _op_selected = "op_ct_sgt"
+        var op: Dictionary = Skins.OPERATORS[_op_selected]
+        _op_team = int(op.get("team", Utils.TEAM_CT))
+        if _op_team == 0:
+                _op_team = Utils.TEAM_CT
+        _show_page("operator")
+
+
+func _page_operator() -> Control:
+        var root := HBoxContainer.new()
+        root.custom_minimum_size = Vector2(880, 470)
+        root.add_theme_constant_override("separation", 20)
+
+        # ---------- Columna izquierda: bando + lista de operadores ----------
+        var left := VBoxContainer.new()
+        left.custom_minimum_size = Vector2(330, 0)
+        left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        left.add_theme_constant_override("separation", 10)
+        root.add_child(left)
+
+        var team_row := HBoxContainer.new()
+        team_row.add_theme_constant_override("separation", 8)
+        for team in [Utils.TEAM_CT, Utils.TEAM_T]:
+                var tb := Button.new()
+                tb.text = "CT" if team == Utils.TEAM_CT else "T"
+                _style_button(tb, true)
+                tb.pressed.connect(func() -> void:
+                        _op_team = team
+                        _fill_operator_grid()
+                )
+                tb.name = "OP_TEAM_%d" % team
+                team_row.add_child(tb)
+        left.add_child(team_row)
+
+        var scroll := ScrollContainer.new()
+        scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+        scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+        _op_grid = GridContainer.new()
+        _op_grid.columns = 1
+        _op_grid.add_theme_constant_override("h_separation", 10)
+        _op_grid.add_theme_constant_override("v_separation", 10)
+        scroll.add_child(_op_grid)
+        left.add_child(scroll)
+
+        var note := Label.new()
+        note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        note.add_theme_font_size_override("font_size", 12)
+        note.add_theme_color_override("font_color", TEXT_DIM)
+        note.text = TranslationServer.translate("OP_TEAM_NOTE")
+        left.add_child(note)
+
+        # ---------- Centro: visor 3D del operador (SubViewport propio) ----------
+        var svc := SubViewportContainer.new()
+        svc.stretch = true
+        svc.custom_minimum_size = Vector2(360, 470)
+        svc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+        root.add_child(svc)
+        _op_vp = SubViewport.new()
+        _op_vp.own_world_3d = true
+        _op_vp.handle_input_locally = false
+        svc.add_child(_op_vp)
+        var we := WorldEnvironment.new()
+        var env := Environment.new()
+        env.background_mode = Environment.BG_COLOR
+        env.background_color = Color(0.055, 0.055, 0.062)
+        env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+        env.ambient_light_color = Color(0.55, 0.56, 0.6)
+        env.ambient_light_energy = 0.7
+        env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+        we.environment = env
+        _op_vp.add_child(we)
+        var key := DirectionalLight3D.new()
+        key.rotation_degrees = Vector3(-38, 32, 0)
+        key.light_energy = 1.25
+        _op_vp.add_child(key)
+        var rim := DirectionalLight3D.new()
+        rim.rotation_degrees = Vector3(-18, 148, 0)
+        rim.light_energy = 0.5
+        rim.light_color = Color(1.0, 0.8, 0.55)
+        _op_vp.add_child(rim)
+        _op_cam = Camera3D.new()
+        _op_cam.position = Vector3(0, 1.32, 3.1)
+        _op_cam.fov = 38.0
+        _op_vp.add_child(_op_cam)
+        _op_cam.look_at_from_position(_op_cam.position, Vector3(0, 0.86, 0), Vector3.UP)
+        _op_model_root = Node3D.new()
+        _op_vp.add_child(_op_model_root)
+
+        # ---------- Derecha: info del operador + DEPLOY ----------
+        var right := VBoxContainer.new()
+        right.custom_minimum_size = Vector2(220, 0)
+        right.add_theme_constant_override("separation", 14)
+        root.add_child(right)
+        _op_info_label = Label.new()
+        _op_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        _op_info_label.add_theme_font_size_override("font_size", 13)
+        _op_info_label.add_theme_color_override("font_color", Color.WHITE)
+        right.add_child(_op_info_label)
+
+        var deploy := Button.new()
+        deploy.text = TranslationServer.translate("OP_DEPLOY")
+        deploy.custom_minimum_size = Vector2(0, 56)
+        var ds := StyleBoxFlat.new()
+        ds.bg_color = ACCENT
+        ds.corner_radius_top_left = 3
+        ds.corner_radius_top_right = 3
+        ds.corner_radius_bottom_left = 3
+        ds.corner_radius_bottom_right = 3
+        ds.content_margin_top = 12
+        ds.content_margin_bottom = 12
+        var ds_hover := ds.duplicate()
+        ds_hover.bg_color = Color(1.0, 0.75, 0.2)
+        deploy.add_theme_stylebox_override("normal", ds)
+        deploy.add_theme_stylebox_override("hover", ds_hover)
+        deploy.add_theme_stylebox_override("pressed", ds_hover)
+        deploy.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+        deploy.add_theme_color_override("font_color", Color(0.05, 0.05, 0.06))
+        deploy.add_theme_color_override("font_hover_color", Color(0.05, 0.05, 0.06))
+        if _heading_font != null:
+                deploy.add_theme_font_override("font", _heading_font)
+        deploy.add_theme_font_size_override("font_size", 20)
+        deploy.pressed.connect(_deploy_operator)
+        right.add_child(deploy)
+
+        var back := Button.new()
+        back.text = TranslationServer.translate("COMMON_BACK")
+        _style_button(back, true)
+        back.pressed.connect(func() -> void: _show_page("offline"))
+        right.add_child(back)
+
+        _fill_operator_grid()
+        return root
+
+
+func _fill_operator_grid() -> void:
+        if _op_grid == null:
+                return
+        for c in _op_grid.get_children():
+                c.queue_free()
+        var ids: Array = Skins.OPERATORS.keys().filter(func(id: String) -> bool:
+                return int(Skins.OPERATORS[id].get("team", 0)) == _op_team)
+        if not ids.has(_op_selected):
+                _op_selected = str(ids[0])
+        for op_id in ids:
+                var op: Dictionary = Skins.OPERATORS[op_id]
+                var card := Button.new()
+                card.custom_minimum_size = Vector2(300, 58)
+                var selected := op_id == _op_selected
+                var sb := _panel_style(CARD_BG_HOVER if selected else CARD_BG)
+                sb.border_color = ACCENT if selected else BORDER
+                card.add_theme_stylebox_override("panel", sb)
+                var hb := HBoxContainer.new()
+                hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+                hb.offset_left = 12
+                hb.offset_right = -12
+                hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+                card.add_child(hb)
+                var nm := Label.new()
+                nm.text = TranslationServer.translate(str(op.get("key", op_id)))
+                nm.add_theme_color_override("font_color", Color.WHITE if selected else TEXT_DIM)
+                nm.add_theme_font_size_override("font_size", 15)
+                nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+                hb.add_child(nm)
+                var tag := Label.new()
+                tag.text = "CT" if _op_team == Utils.TEAM_CT else "T"
+                tag.add_theme_color_override("font_color", ACCENT)
+                tag.add_theme_font_size_override("font_size", 12)
+                tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+                hb.add_child(tag)
+                card.pressed.connect(func() -> void:
+                        _op_selected = op_id
+                        _fill_operator_grid()
+                        _build_operator_preview()
+                )
+                _op_grid.add_child(card)
+        _build_operator_preview()
+
+
+## Construye el operador seleccionado dentro del visor 3D (modelo real GLB).
+func _build_operator_preview() -> void:
+        if _op_model_root == null:
+                return
+        for c in _op_model_root.get_children():
+                c.queue_free()
+        var op: Dictionary = Skins.OPERATORS.get(_op_selected, {})
+        var model: Node = load("res://scripts/gameplay/character_model.gd").new()
+        _op_model_root.add_child(model)
+        model.build(str(_op_selected), str(op.get("skin", "default")),
+                        int(op.get("team", _op_team)))
+        model.rotation_degrees.y = _op_rotation
+        if _op_info_label != null:
+                var desc := TranslationServer.translate(str(op.get("key", _op_selected)))
+                _op_info_label.text = desc + "\n\n" + TranslationServer.translate("OP_INFO_HINT")
+
+
+func _deploy_operator() -> void:
+        SettingsManager.character_id = _op_selected
+        SettingsManager.save_settings()
+        var action := _pending_action
+        var cfg := _pending_cfg
+        _pending_action = ""
+        _pending_cfg = {}
+        match action:
+                "offline":
+                        var err := NetworkManager.start_offline(
+                                        str(cfg.get("map", "de_warehouse")),
+                                        str(cfg.get("difficulty", "medium")),
+                                        int(cfg.get("bots", 2)))
+                        if err != "":
+                                GameEvents.emit_toast(TranslationServer.translate(err), true)
+                "join_code":
+                        _status_label.text = TranslationServer.translate("JOIN_STATUS_CONNECTING")
+                        var res: Dictionary = await NetworkManager.join_code(
+                                        str(cfg.get("code", "")), str(cfg.get("password", "")))
+                        if not bool(res.get("ok", false)):
+                                _status_label.text = TranslationServer.translate(
+                                                str(res.get("error", "JOIN_ERR_RESOLVE")))
+                "join_direct":
+                        var err2 := NetworkManager.join_direct(
+                                        str(cfg.get("ip", "")), int(cfg.get("port", NetworkManager.DEFAULT_PORT)),
+                                        str(cfg.get("password", "")))
+                        if err2 != "":
+                                GameEvents.emit_toast(TranslationServer.translate(err2), true)
+                "create":
+                        var err3 := NetworkManager.create_server(cfg)
+                        if err3 != "":
+                                GameEvents.emit_toast(TranslationServer.translate(err3), true)
 
 
 ## ------------------------------------------------------------- Locker / Store
@@ -707,8 +958,8 @@ func _page_locker() -> Control:
         tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
         vbox.add_child(tabs)
 
-        var tab_keys := {"characters": "LOCKER_TAB_CHARACTERS", "weapons": "LOCKER_TAB_WEAPONS", "backpacks": "LOCKER_TAB_BACKPACKS", "plugins": "LOCKER_TAB_PLUGINS"}
-        for cat in ["characters", "weapons", "backpacks", "plugins"]:
+        var tab_keys := {"characters": "LOCKER_TAB_CHARACTERS", "weapons": "LOCKER_TAB_WEAPONS", "grenades": "LOCKER_TAB_GRENADES", "backpacks": "LOCKER_TAB_BACKPACKS", "plugins": "LOCKER_TAB_PLUGINS"}
+        for cat in ["characters", "weapons", "grenades", "backpacks", "plugins"]:
                 var scroll := ScrollContainer.new()
                 scroll.name = "TAB_" + cat.to_upper()
                 scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -776,7 +1027,9 @@ func _fill_locker_tab(grid: GridContainer, category: String) -> void:
 func _locker_swatch(item: Dictionary) -> ColorRect:
         var color := Color(0.3, 0.3, 0.35)
         var d: Dictionary = item.get("data", {})
-        if d.has("skin") and Skins.WEAPON_SKINS.has(str(d["skin"])):
+        if d.has("skin") and Skins.GRENADE_SKINS.has(str(d["skin"])):
+                color = Skins.GRENADE_SKINS[str(d["skin"])]
+        elif d.has("skin") and Skins.WEAPON_SKINS.has(str(d["skin"])):
                 color = Skins.WEAPON_SKINS[str(d["skin"])]["base"]
         elif d.has("skin") and Skins.BACKPACKS.has(str(d["skin"])) and Skins.BACKPACKS[str(d["skin"])] != null:
                 color = Skins.BACKPACKS[str(d["skin"])]
@@ -1083,3 +1336,9 @@ func _process(delta: float) -> void:
                 var r := 19.0
                 _orbit_cam.position = Vector3(sin(_orbit) * r, 8.5, cos(_orbit) * r)
                 _orbit_cam.look_at(Vector3(0, 1.6, 0))
+        # Visor 3D del operador: rotacion continua mientras la pagina esta abierta.
+        if _current_page == "operator" and _op_model_root != null and _op_vp != null:
+                _op_rotation += delta * 0.7
+                _op_model_root.rotation.y = _op_rotation
+                if _op_vp.get_visible_rect().size != Vector2(360, 470):
+                        _op_vp.size = Vector2i(360, 470)

@@ -136,29 +136,95 @@ Weapon Pack https://kenney.nl/assets/weapon-pack).
 Materiales PBR por malla (gunmetal metalico, polimero/madera) aplicados en
 `scripts/weapons/weapon.gd::_apply_realistic_materials()`.
 
-### Sonidos de armas reales — buddingmonkey "FreeFirearmsSFXLibrary"
+### Sonidos de armas reales — buddingmonkey "FreeFirearmsSFXLibrary" (v1.4)
 
 Repo: https://github.com/buddingmonkey/FreeFirearmsSFXLibrary — Licencia
-**CC0 1.0 Universal** (`LICENSE` en el repo). Grabaciones reales de fuego:
-recortadas (~1-2 s), mono 32 kHz, normalizadas con ffmpeg.
+**CC0 1.0 Universal** (`LICENSE` en el repo). Grabaciones reales de fuego y
+mecanica de armas, recortadas (~0.2-2 s), mono 44.1 kHz 16-bit, normalizadas.
 
 | Sonido | Archivo | Origen |
 | --- | --- | --- |
-| Disparos de rifle (AK-47, 3 variantes) | `assets/audio/shot_rifle_{1,2,3}.ogg` | `Prepared SFX/AK-47/C_{27,28,29}P.wav` |
-| Disparos de pistol (1911, 2 variantes) | `assets/audio/shot_pistol_{1,2}.ogg` | `Prepared SFX/1911/A_{34,42}P.wav` |
-| Disparos de sniper (Mosin Nagant, 2 variantes) | `assets/audio/shot_sniper_{1,2}.ogg` | `Prepared SFX/Mosin Nagant/M_{21,26}P.wav` |
-| Rifle alternativo (AR-15) | `assets/audio/shot_rifle_ar.ogg` | `Prepared SFX/AR-15/D_24P.wav` |
+| AK-47 (rifle, 7.62x39) cerca/medio | `assets/audio/real/ak47_near.wav`, `ak47_mid.wav` | `Prepared SFX/AK-47/C_28P.wav`, `C_31P.wav` |
+| AR-15/M4 (rifle alternativo) | `assets/audio/real/ar15_near.wav` | `Prepared SFX/AR-15/D_32P.wav` |
+| Mosin Nagant (sniper 7.62x54) cerca/medio | `assets/audio/real/mosin_near.wav`, `mosin_mid.wav` | `Prepared SFX/Mosin Nagant/M_21P.wav`, `M_26P.wav` |
+| Mossberg 190 (escopeta 12g) | `assets/audio/real/mossberg_near.wav` | `Prepared SFX/Mossberg/N_30P.wav` |
+| 1911 (pistola .45) cerca/medio | `assets/audio/real/1911_near.wav`, `1911_mid.wav` | `Prepared SFX/1911/A_42P.wav`, `A_34P.wav` |
+| Walther PPQ (pistola 9mm) | `assets/audio/real/ppq_near.wav` | `Prepared SFX/Walther PPQ/X_39P.wav` |
+| Carl Gustav M45 (SMG 9mm) | `assets/audio/real/cg45_near.wav` | `Prepared SFX/Carl Gustav M45/G_31P.wav` |
+| Mecanica 1911 (cargador fuera/dentro, corredera, dry fire) | `assets/audio/real/1911_*.wav` | `Master Tracks/1911/A_{0,1,4,6,15,19}.wav` |
+| Mecanica AK-47 (slide, cargadores, full cycle, dry fire) | `assets/audio/real/ak47_*.wav` | `Master Tracks/AK-47/C_{0,1,7,10,11,14}.wav` |
+| Mecanica Mosin (cerrojo up/back/fwd/down, dry fire) | `assets/audio/real/mosin_*.wav` | `Master Tracks/Mosin Nagant/M_{1,2,4,6,7,10}.wav` |
+| Mecanica Mossberg (carga, full cycle, dry fire) | `assets/audio/real/mossberg_*.wav` | `Master Tracks/Mossberg/N_{0,15,18}.wav` |
+| Mecanica Walther PPQ (cargador, corredera, dry fire) | `assets/audio/real/ppq_*.wav` | `Master Tracks/Walther PPQ/X_{2,6,18}.wav` |
+| Mecanica AR-15 (carga/descarga, dry fire) | `assets/audio/real/ar15_*.wav` | `Master Tracks/AR-15/D_{0,1,16}.wav` |
 
-### Foley mecanico — generado proceduralmente para este proyecto (CC0)
+### Sonidos de armas/mundo reales — Magdump (v1.4)
 
-`mag_out`, `mag_in`, `bolt_pull`, `bolt_release`, `dry_fire`, `pin_pull`,
-`knife_swipe`, `knife_stab`, `draw`, `bounce_metal`, `bounce_concrete`,
-`bounce_dirt`, `step_concrete_1/2`, `step_metal_1/2`, `shell_drop`:
-sintetizados con Python/NumPy (tonos metalicos amortiguados + ruido
-filtrado) por `scripts/process_audio.py`. Sin contenido de terceros.
+Repo: https://github.com/MoLing14725/Magdump — Licencia **MIT** (`LICENSE`,
+Copyright (c) 2026 Kwuang Tang). Juego FPS demo con assets profesionales
+(muchos derivados de librerias CC0 estilo ambientCG; el repo completo es MIT).
 
-### FX visuales — generados proceduralmente para este proyecto (CC0)
+| Grupo | Archivos | Uso |
+| --- | --- | --- |
+| Disparos por arma (near/world/distant) | `assets/audio/guns/*.ogg` (32) | disparos de otros jugadores con atenuacion 3D |
+| Foley mecanico | `assets/audio/foley/*.ogg` (17) | recargas reales por tipo de arma (ak/rifle/pistol/shotgun mag in-out, cerrojos, bomba, switch) |
+| Impactos | `assets/audio/impacts/*.ogg` (17) | rebotes de granada por superficie, casquillos, hurt |
+| Pasos | `assets/audio/steps/*.ogg` (15) | pasos reales concreto/madera/pasto |
+| Explosion | `assets/audio/explosion/*.ogg` (7) | HE/C4 (crunch + low frequency) |
+| UI | `assets/audio/ui/*.ogg` (7) | clicks/confirmaciones/ticks de menu |
 
-`assets/textures/fx/muzzle_flash.png` (fogonazo), `smoke_puff.png` y
-`spark.png`: generados con NumPy/PIL en `scripts/gen_fx_textures.py`.
-Sin contenido de terceros.
+### Modelos 3D reales — Magdump (v1.4, MIT)
+
+Repo: https://github.com/MoLing14725/Magdump — **MIT**.
+
+| Grupo | Archivos | Uso |
+| --- | --- | --- |
+| Armas militares (texturas PBR embebidas) | `assets/models/weapons/wp/wp_{ak47,m4a1,p226,m1911,awm,m24,shotgun}.glb` | armas 1P/3P reales (AK-47, M4A1, P226, M1911, AWM, M24, escopeta) |
+| Soldados riggeados | `assets/models/characters/char_soldier.glb` (50 anims: aim_*, death, reload, shoot, throw...), `char_soldier_tac.glb` (siluetas de practica) | operadores MP y blancos del aim_range |
+
+### Modelos 3D reales — TinyStrike (v1.4, ISC)
+
+Repo: https://github.com/guyz/tinystrike — **ISC License** (Copyright (c) 2026
+Guy Zyskind).
+
+| Grupo | Archivos | Uso |
+| --- | --- | --- |
+| Soldados con 17 animaciones | `assets/models/characters/char_soldier_ct.glb`, `char_soldier_t.glb` (Idle/Run/Run_Gun/Duck/Jump/Death/Punch...) | operadores CT y T |
+| Viewmodels realistas | `assets/models/weapons/vm_{knife,hegrenade,flashbang,smokegrenade}.glb` | cuchillo y granadas de mano con PBR (gunmetal/oliva/acero) |
+
+### Modelos 3D — Jeh3no "Godot-simple-FPS-weapon-system" (v1.4, MIT)
+
+Repo: https://github.com/Jeh3no/Godot-simple-FPS-weapon-system — **MIT**
+(Copyright (c) 2024 Jeh3no). Modelos extraidos a .glb con script headless de
+Godot (GLTFDocument) desde `weapons_models_scene.tscn`; paleta compartida
+ImphenziaPalette01-256-Gradient (incluida en el repo).
+
+| Archivo | Uso |
+| --- | --- |
+| `assets/models/weapons/jeh3no/pistol.glb` | skin alternativo de pistola (pistol_carbon) |
+| `assets/models/weapons/jeh3no/assault_rifle.glb` | skin alternativo de rifle (rifle_arctic) |
+| `assets/models/weapons/jeh3no/shotgun.glb` | skin alternativo de escopeta |
+| `assets/models/weapons/jeh3no/sniper.glb` | skin alternativo de sniper |
+| `assets/models/props/real/target.glb` (ShootingRangeTarget) | blancos del mapa `aim_range` |
+| `scenes/maps/aim_range.tscn` (adaptado del shooting_range_scene del addon) | mapa de practica con blancos fijos y moviles |
+
+### Brazos FPS viewmodel — GDQuest (MIT)
+
+Repo: https://github.com/gdquest-demos/godot-4-FPS-arms — **MIT**.
+`assets/models/arms/fps_arms.glb`: rig de brazos en primera persona con
+animaciones reales de disparo (Fire), recarga de cargador (ReloadMag), idle,
+caminar y apuntar. El arma se cuelga del hueso DEF-hand.R y sigue la mano.
+
+### Texturas PBR de mapas — Magdump (v1.4, MIT, sets estilo ambientCG)
+
+`assets/textures/pbr/<Set>/{color,normal,roughness}.webp` (25 sets, remuestreados
+a max 1024 px): Ground110, Concrete048, concrete_floor, Concrete034, Concrete047A,
+Asphalt031, PavingStones138, Bricks097, Plaster003, PaintedPlaster015, Facade018A,
+Facade020A, Wood092, WeatheredPlanks, Wood051, Metal055A, Metal063, Metal046B,
+RustyCorrugated, corrugated_iron, rusty_painted_metal, MetalWalkway013, Tiles139,
+Fence006 (ColorA), Leaking003 (ColorA).
+
+### Cielo HDRI — bambanani_sunset_2k.hdr (v1.4)
+
+Fuente: repo Magdump (MIT), original de Poly Haven (CC0). Uso:
+`assets/env/sky_sunset.hdr` como PanoramaSkyMaterial de `de_dustyard`.

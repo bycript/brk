@@ -17,6 +17,46 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Verify real 3D assets (.glb models present)
+        run: |
+          set -e
+          REQUIRED=(
+            assets/models/arms/fps_arms.glb
+            assets/models/characters/character_male.glb
+            assets/models/characters/character_female.glb
+            assets/models/characters/char_soldier_ct.glb
+            assets/models/characters/char_soldier_t.glb
+            assets/models/characters/char_soldier.glb
+            assets/models/weapons/wp/wp_ak47.glb
+            assets/models/weapons/wp/wp_p226.glb
+            assets/models/weapons/wp/wp_shotgun.glb
+            assets/models/weapons/wp/wp_m24.glb
+            assets/models/weapons/vm_knife.glb
+            assets/models/weapons/vm_hegrenade.glb
+            assets/models/weapons/vm_flashbang.glb
+            assets/models/weapons/vm_smokegrenade.glb
+            assets/models/weapons/jeh3no/pistol.glb
+            assets/models/weapons/jeh3no/assault_rifle.glb
+            assets/models/weapons/jeh3no/shotgun.glb
+            assets/models/weapons/jeh3no/sniper.glb
+            assets/models/props/real/target.glb
+            assets/models/props/real/old_military_crate.glb
+          )
+          MISSING=0
+          for f in "${REQUIRED[@]}"; do
+            if [ ! -f "$f" ]; then
+              echo "FALTA modelo 3D real: $f"
+              MISSING=1
+            fi
+          done
+          COUNT=$(find assets -name '*.glb' -o -name '*.tscn' | wc -l)
+          echo "Assets 3D en el repo (glb+tscn): $COUNT"
+          if [ "$COUNT" -lt 100 ]; then
+            echo "ERROR: se esperaban >=100 modelos/escenas 3D reales"
+            MISSING=1
+          fi
+          exit $MISSING
+
       - name: Cache Godot export templates
         uses: actions/cache@v4
         with:

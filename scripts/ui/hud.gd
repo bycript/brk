@@ -98,6 +98,10 @@ var _accum := 0.0
 
 
 func _ready() -> void:
+	# Tema compartido Rockstar (paleta global del proyecto).
+	var theme_res: Theme = load("res://assets/ui/rockstar_theme.tres")
+	if theme_res != null:
+		theme = theme_res
         if ResourceLoader.exists(NUM_FONT):
                 _num_font = load(NUM_FONT)
         _build_hud()

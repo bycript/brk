@@ -1,8 +1,9 @@
 ## Granada (RigidBody3D) con rebote y mecha. Tipos: HE / Flash / Smoke.
 ## Cada peer simula su copia local (misma velocidad inicial); la detonacion la
 ## reporta la instancia del tirador al servidor, que calcula dano/efectos y
-## los broadcastea (ver MatchManager). Visual: modelo GLB low-poly por tipo
-## (Kenney CC0) recoloreado, con fallback a esfera primitiva.
+## los broadcastea (ver MatchManager). Visual: modelos realistas GLB de
+## TinyStrike (ISC, vm_hegrenade / vm_flashbang / vm_smokegrenade) con
+## materiales PBR incluidos en el GLB (oliva, acero, gunmetal).
 extends RigidBody3D
 
 var gtype := Utils.GRENADE_HE
@@ -25,36 +26,26 @@ func setup(type: int, pos: Vector3, vel: Vector3, gid: String, thrower: int, rep
                         fuse = 1.6
                 _:
                         fuse = 2.0
-        # Color por tipo para distinguir en el aire.
-        var body := get_node_or_null("Body") as MeshInstance3D
-        var mat := StandardMaterial3D.new()
-        match gtype:
-                Utils.GRENADE_HE:
-                        mat.albedo_color = Color(0.55, 0.16, 0.12)
-                Utils.GRENADE_FLASH:
-                        mat.albedo_color = Color(0.75, 0.75, 0.78)
-                _:
-                        mat.albedo_color = Color(0.25, 0.38, 0.22)
-        mat.roughness = 0.6
-        # Modelo GLB low-poly por tipo (fallback: esfera primitiva).
-        var suffix := "he"
+        # Modelo realista por tipo (TinyStrike): HE oliva, flash metal claro,
+        # smoke cilindro con banda. Los GLB traen PBR propio: sin tinte plano.
+        var suffix := "hegrenade"
         if gtype == Utils.GRENADE_FLASH:
-                suffix = "flash"
+                suffix = "flashbang"
         elif gtype == Utils.GRENADE_SMOKE:
-                suffix = "smoke"
-        var model_path := "res://assets/models/weapons/grenade_%s.glb" % suffix
+                suffix = "smokegrenade"
+        var model_path := "res://assets/models/weapons/vm_%s.glb" % suffix
         if ResourceLoader.exists(model_path):
                 var packed: PackedScene = load(model_path)
                 if packed != null:
                         var inst: Node3D = packed.instantiate()
-                        inst.scale = Vector3.ONE * 0.6
+                        inst.scale = Vector3.ONE * 0.85
                         add_child(inst)
-                        for c in _find_meshes(inst):
-                                (c as MeshInstance3D).material_override = mat
-                if body != null:
-                        body.visible = false
-        elif body != null:
-                body.material_override = mat
+                        for mi in _find_meshes(inst):
+                                (mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+                        # Skin de granada del tirador (sincronizado por red).
+                        var skin := str(NetworkManager.players.get(thrower_id, {}).get(
+                                        "skin_grenade", "grenade_default"))
+                        Skins.tint_grenade_meshes(inst, skin)
 
 
 func _find_meshes(n: Node) -> Array:
@@ -74,15 +65,23 @@ func _ready() -> void:
 
 func _on_bounce(_body: Node) -> void:
         if linear_velocity.length() > 1.2:
-                # Rebote realista por material: metal (ping) / concreto / tierra.
-                var r := randf()
-                var snd := "bounce_concrete"
-                if r < 0.35:
-                        snd = "bounce_metal"
-                elif r > 0.85:
-                        snd = "bounce_dirt"
+                # Rebote realista por superficie (raycast al piso) con grabaciones
+                # CC0 de impactos; pitch segun la velocidad del golpe.
+                var snd := "impacts/impact_generic_light_%03d" % (randi() % 3)
+                var space := get_world_3d().direct_space_state
+                var hit := Utils.world_ray(space, global_position, global_position + Vector3(0, -0.4, 0), [], false)
+                if bool(hit.get("hit", false)):
+                        var col: Object = hit.get("collider")
+                        var owner_node: Node = col if col is Node else null
+                        var lname := ""
+                        if owner_node != null:
+                                lname = str(owner_node.name).to_lower()
+                        if lname.contains("metal") or lname.contains("container") or lname.contains("steel"):
+                                snd = "impacts/impact_metal_light_%03d" % (randi() % 3)
+                        elif lname.contains("crate") or lname.contains("box") or lname.contains("wood"):
+                                snd = "impacts/impact_wood_light_%03d" % (randi() % 3)
                 var pitch := clampf(0.85 + linear_velocity.length() * 0.06, 0.85, 1.25)
-                SoundPlayer.play_at_3d(snd, global_position, -8.0, 18.0, pitch)
+                SoundPlayer.play_at_3d(snd, global_position, -6.0, 18.0, pitch)
 
 
 func _physics_process(delta: float) -> void:

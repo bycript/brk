@@ -193,3 +193,25 @@ HUD_GRENADE_EQUIPPED,Grenade in hand: LMB long throw / RMB lob,Granada en mano: 
 HINT_SNIPER_ZOOM,RMB: scope 1x / 2x (sniper),Click derecho: mira 1x / 2x (sniper),Botao direito: mira 1x / 2x (sniper)
 HINT_GRENADE_THROW,In hand: LMB long throw - RMB short lob,En mano: click izq lanzamiento largo - click der corto,Na mao: esq. lancamento longo - dir. curto
 COMMON_BACK,Back,Volver,Voltar
+OP_SELECT_TITLE,Select Operator,Seleccion de operador,Selecao de operador
+OP_DEPLOY,DEPLOY,DESPLEGAR,IMPLANTAR
+OP_TEAM_NOTE,The server may balance the final team. Your operator and skins travel with you.,El servidor puede balancear el equipo final. Tu operador y skins te acompanan.,O servidor pode balancear o time final. Seu operador e skins acompanham voce.
+OP_JOIN_NOTE,You will choose your operator before entering the match.,Elegiras tu operador antes de entrar a la partida.,Voce escolhera seu operador antes de entrar na partida.
+OP_INFO_HINT,Choose your operator. DEPLOY to enter the match.,Elegi tu operador. DESPLEGAR para entrar a la partida.,Escolha seu operador. IMPLANTAR para entrar na partida.
+OP_CT_SGT,Sgt. "Vale" (CT),Sgt. "Vale" (CT),Sgt. "Vale" (CT)
+OP_CT_RECON,Recon (CT),Recon (CT),Recon (CT)
+OP_CT_ANGEL,A. "Angel" (CT),A. "Angel" (CT),A. "Angel" (CT)
+OP_T_BRAVO,Bravo (T),Bravo (T),Bravo (T)
+OP_T_COYOTE,Coyote (T),Coyote (T),Coyote (T)
+OP_T_KILO,K. "Kilo" (T),K. "Kilo" (T),K. "Kilo" (T)
+WPN_SHOTGUN,Shotgun,Escopeta,Espingarda
+MAP_DE_DUSTYARD,de_dustyard,de_dustyard,de_dustyard
+MAP_AIM_RANGE,aim_range,aim_range,aim_range
+LOCKER_TAB_GRENADES,Grenades,Granadas,Granadas
+SET_GRENADE_SKIN,Grenade skin,Skin de granada,Skin de granada
+SKIN_RIFLE_DESERT,Rifle Desert,Rifle Desierto,Rifle Deserto
+SKIN_RIFLE_CARBON,Rifle Carbon,Rifle Carbon,Rifle Carbon
+SKIN_GRENADE_DEFAULT,Grenade Factory,Granada Fabrica,Granada Fabrica
+SKIN_GRENADE_BLACK,Grenade Night Ops,Granada Night Ops,Granada Night Ops
+SKIN_GRENADE_DESERT,Grenade Desert,Granada Desierto,Granada Deserto
+SKIN_GRENADE_URBAN,Grenade Urban,Granada Urbana,Granada Urbana

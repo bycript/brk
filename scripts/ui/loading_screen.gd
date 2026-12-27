@@ -42,6 +42,10 @@ var _pulse := 0.0
 
 
 func _ready() -> void:
+	# Tema compartido Rockstar (paleta global del proyecto).
+	var theme_res: Theme = load("res://assets/ui/rockstar_theme.tres")
+	if theme_res != null:
+		theme = theme_res
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_bg = $Background
 	_logo = $Logo
