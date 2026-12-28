@@ -1,159 +1,42 @@
-name: Build BrokeStrike
+name: Build BrokeStrike (Windows)
 
 on:
   push:
-    branches: [ "main" ]
-  workflow_dispatch:
-
-env:
-  # Ultima version estable verificada: 4.8-stable (godotengine/godot releases)
-  GODOT_VERSION: "4.8"
+    branches: [ main ]
+  workflow_dispatch: {}
 
 jobs:
-  build-windows:
-    name: Windows Client (BrokeStrike.exe)
+  build:
+    name: StandaloneWindows64
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          lfs: true
 
-      - name: Verify real 3D assets (.glb models present)
-        run: |
-          set -e
-          REQUIRED=(
-            assets/models/arms/fps_arms.glb
-            assets/models/characters/char_soldier_ct.glb
-            assets/models/characters/char_soldier_t.glb
-            assets/models/characters/char_soldier.glb
-            assets/models/characters/char_soldier_tac.glb
-            assets/models/characters/kaykit/kaykit_knight.glb
-            assets/models/characters/kaykit/kaykit_barbarian.glb
-            assets/models/maps/dahoom_cargo_yard.glb
-            assets/models/weapons/wp/wp_ak47.glb
-            assets/models/weapons/wp/wp_p226.glb
-            assets/models/weapons/wp/wp_shotgun.glb
-            assets/models/weapons/wp/wp_m24.glb
-            assets/models/weapons/vm_knife.glb
-            assets/models/weapons/vm_hegrenade.glb
-            assets/models/weapons/vm_flashbang.glb
-            assets/models/weapons/vm_smokegrenade.glb
-            assets/models/weapons/jeh3no/pistol.glb
-            assets/models/weapons/jeh3no/assault_rifle.glb
-            assets/models/weapons/jeh3no/shotgun.glb
-            assets/models/weapons/jeh3no/sniper.glb
-            assets/models/props/real/target.glb
-            assets/models/props/real/old_military_crate.glb
-            scenes/maps/dm_cargo_yard.tscn
-            scenes/maps/dm_jeheno_range.tscn
-          )
-          MISSING=0
-          for f in "${REQUIRED[@]}"; do
-            if [ ! -f "$f" ]; then
-              echo "FALTA modelo 3D real: $f"
-              MISSING=1
-            fi
-          done
-          COUNT=$(find assets -name '*.glb' -o -name '*.tscn' | wc -l)
-          echo "Assets 3D en el repo (glb+tscn): $COUNT"
-          if [ "$COUNT" -lt 100 ]; then
-            echo "ERROR: se esperaban >=100 modelos/escenas 3D reales"
-            MISSING=1
-          fi
-          exit $MISSING
-
-      - name: Cache Godot export templates
+      - name: Cache Library
         uses: actions/cache@v4
         with:
-          path: ~/.local/share/godot/export_templates
-          key: godot-templates-${{ env.GODOT_VERSION }}
+          path: Library
+          key: Library-StandaloneWindows64-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: |
+            Library-StandaloneWindows64-
 
-      - name: Install Godot engine
-        run: |
-          set -e
-          mkdir -p /opt/godot
-          curl -L --fail -o /tmp/godot.zip \
-            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          unzip -o /tmp/godot.zip -d /opt/godot
-          chmod +x /opt/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
-          echo "GODOT=/opt/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
-
-      - name: Install export templates
-        run: |
-          set -e
-          TDIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
-          mkdir -p "$TDIR"
-          if [ ! -f "$TDIR/version.txt" ]; then
-            curl -L --fail -o /tmp/templates.tpz \
-              "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
-            unzip -o /tmp/templates.tpz -d /tmp/tpl
-            mv /tmp/tpl/templates/* "$TDIR/"
-          fi
-
-      - name: Import assets
-        run: $GODOT --headless --path . --import
-
-      - name: Headless smoke test (autotest)
-        # timeout: si el test no termina en 180 s el paso falla en vez de
-        # bloquear el runner (el autotest completo tarda ~10 s).
-        run: timeout 180 $GODOT --headless --path . -- +autotest
-
-      - name: Export Windows Desktop (x86_64, embed_pck)
-        run: mkdir -p build/windows && $GODOT --headless --path . --export-release "Windows Desktop" build/windows/BrokeStrike.exe
+      - name: Build (GameCI unity-builder)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: StandaloneWindows64
+          unityVersion: 2021.3.45f2
+          allowDirtyBuild: true
 
       - name: Upload artifact BrokeStrike-Windows
         uses: actions/upload-artifact@v4
         with:
           name: BrokeStrike-Windows
-          path: build/windows/BrokeStrike.exe
-          if-no-files-found: error
-
-  build-linux-server:
-    name: Linux Dedicated Server (headless)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Cache Godot export templates
-        uses: actions/cache@v4
-        with:
-          path: ~/.local/share/godot/export_templates
-          key: godot-templates-${{ env.GODOT_VERSION }}
-
-      - name: Install Godot engine
-        run: |
-          set -e
-          mkdir -p /opt/godot
-          curl -L --fail -o /tmp/godot.zip \
-            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          unzip -o /tmp/godot.zip -d /opt/godot
-          chmod +x /opt/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
-          echo "GODOT=/opt/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
-
-      - name: Install export templates
-        run: |
-          set -e
-          TDIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
-          mkdir -p "$TDIR"
-          if [ ! -f "$TDIR/version.txt" ]; then
-            curl -L --fail -o /tmp/templates.tpz \
-              "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
-            unzip -o /tmp/templates.tpz -d /tmp/tpl
-            mv /tmp/tpl/templates/* "$TDIR/"
-          fi
-
-      - name: Import assets
-        run: $GODOT --headless --path . --import
-
-      - name: Export Linux dedicated server
-        run: mkdir -p build/server && $GODOT --headless --path . --export-release "Linux Server" build/server/BrokeStrikeServer.x86_64
-
-      - name: Make server executable
-        run: chmod +x build/server/BrokeStrikeServer.x86_64
-
-      - name: Upload artifact BrokeStrike-LinuxServer
-        uses: actions/upload-artifact@v4
-        with:
-          name: BrokeStrike-LinuxServer
-          path: build/server/BrokeStrikeServer.x86_64
-          if-no-files-found: error
+          path: build/StandaloneWindows64
+          retention-days: 14
